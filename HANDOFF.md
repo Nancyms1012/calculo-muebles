@@ -92,9 +92,11 @@ estado = {
 | Habitación: frente y espacios | `LADOS`, `frenteVisual`, `frenteLocalDesdeVisual` · `obstaculosHab`, `distLibres` (vecino más cercano por lado: pared o mueble), `espaciosEntre` (pares que se miran de frente), `rejillaLibre` / `mayorRectLibre` / `espaciosLibres` (rectángulos libres más grandes), `cabeEnLibre` |
 | Utilidades | `r(n)` redondea a 2 decimales · `fN(n)` formatea 1 decimal con coma · `escH` escapa HTML |
 
+**Vista 3D (lógica pura):** `modelo3D(d)` convierte el diseño en cajas y tubos 3D; `mallas3D(modelo, selId, colorFn, {caja})` arma los vértices (posición 3 + normal 3 + color 3) de triángulos y líneas; `m4mul`, `m4persp`, `m4look`, `rgbHex`, `VISTAS_3D` (yaw/pitch de cada botón). **Ejes:** X = izquierda→derecha, Y = hacia arriba (0 = piso, `Y = alto − y` del diseño), Z = hacia el frente (0 = atrás). Cada pieza ocupa de z = 0 hasta su `prof`; el tubo es un cilindro centrado en z = fondo/2. Las **piezas adicionales no se dibujan** (no tienen posición).
+
 ### Interfaz (dentro de `if (typeof document !== 'undefined')`)
 
-`cargar/guardar/migrar/serializar/sincronizar` · `iniciar` · muebles: `irAMueble`, `incluidos`, `piezasDeMueble`, `todasLasPiezas` · diseñador: `nuevoEl`, `pintarCanvas`, `clampEl` · resultado: `pintarResultado` · revisión: `generarRevision`, `corregirTodo`, `aplicarFix` · plano: `generarPlano`, `descargarPng` · habitación: `mostrarVista`, `pintarHab`, `refrescarHab`, `construirHabSvg`, `dibujarItemHab`, `aplicarParedes`, `agregarItemHab`, `presetsHab`, `moverPuertaA` · secciones: `iniciarColapsables`.
+`cargar/guardar/migrar/serializar/sincronizar` · `iniciar` · muebles: `irAMueble`, `incluidos`, `piezasDeMueble`, `todasLasPiezas` · diseñador: `nuevoEl`, `pintarCanvas`, `clampEl` · resultado: `pintarResultado` · revisión: `generarRevision`, `corregirTodo`, `aplicarFix` · plano: `generarPlano`, `descargarPng` · habitación: `mostrarVista`, `pintarHab`, `refrescarHab`, `construirHabSvg`, `dibujarItemHab`, `aplicarParedes`, `agregarItemHab`, `presetsHab`, `moverPuertaA` · secciones: `iniciarColapsables`, 3D: `crearVisor3D(canvas)` (WebGL: programa de sombreado, cámara orbital, eventos de puntero/rueda/pellizco), `pedir3D` (dibuja en el siguiente cuadro; se llama desde `pintarCanvas`, al expandir una sección, al volver a la pestaña de cortes y en el arranque), `dibujar3D`.
 
 ---
 
@@ -130,6 +132,13 @@ Orden de reglas (cada una puede traer `fix` automático):
 - **Pasos angostos** (opcional, `habPaso`): aviso cuando la separación entre dos obstáculos (o entre un mueble de ≥ 40 cm de frente y una pared) está entre 10 cm y el mínimo configurado; menos de 10 cm se considera “pegado”.
 
 ---
+
+### 4.4 Vista 3D (WebGL propio, sin librerías)
+- Un solo programa de sombreado con luz fija relativa a la cámara; los triángulos se dibujan con `polygonOffset` y las aristas (líneas) encima, con prueba de profundidad `LEQUAL`. Piso + rejilla cada 10 cm (más marcada cada 50).
+- Cámara orbital: `yaw`, `pitch` (−10° a 89°), `zoom` (0,3–6×); la distancia se calcula con el radio de la caja que contiene todo. `preserveDrawingBuffer: true` para poder exportar PNG con `toDataURL`.
+- Si el navegador no tiene WebGL, `crearVisor3D` lanza error, se muestra un aviso y el resto de la app sigue igual (en jsdom/Node no hay WebGL: allí solo se prueba `modelo3D`/`mallas3D`).
+- Solo se dibuja si la sección no está contraída, la pestaña de cortes está visible y el canvas tiene ancho (`clientWidth > 0`).
+- **Insertar la sección “🧊 Vista 3D” movió los índices** de las secciones contraídas guardadas en `calcMuebles_ui` (efecto menor).
 
 ## 5. Convenciones de dibujo
 
@@ -178,11 +187,14 @@ No hay tests en el repo; se usaron scripts temporales **fuera del repo** (p. ej.
 
 ---
 
+**Probar la vista 3D en un navegador real (Playwright del sandbox):** el navegador no abre `file:`/`localhost`, pero sí `page.setContent(html)`. Se armó un archivo `.js` con `async (page) => { const html = <JSON.stringify de index.html con styles.css y app.js inline>; ... }` dentro de `/projects/sandbox/.kiro/artifacts/screenshots/` (único directorio permitido para `filename`), y un *shim* de `localStorage` (en `about:blank` da `SecurityError`). WebGL **sí** funciona (SwiftShader). Luego `page.mouse` para arrastrar y `browser_take_screenshot` sobre `#v3d-canvas`.
+
 ## 9. Pendientes y mejoras posibles
 
 **Pedido por Nancy y aún sin resolver:** nada abierto. Última aclaración pendiente: *¿la división del cuarto de su hija necesita una abertura / puerta?* (hoy las puertas solo van en paredes del contorno).
 
 **Ideas (no pedidas):**
+- Vista 3D: mostrar también la **habitación** en 3D (muebles con su altura), puertas del mueble, vista explosionada y modo “girar solo”.
 - Campo “Espesor de las tablas” del mueble: preguntar si se aplica a todas las tablas existentes (hoy solo afecta las piezas nuevas).
 - Cargar las plantillas (mesa/librero/gabinete) directamente en el diseñador.
 - Editor manual de acomodo dentro de cada tabla (hoy es automático).

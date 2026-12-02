@@ -1113,6 +1113,94 @@ function snapMove(it, x, y, hb, o) {
   };
 }
 
+/* ====== VISTA 3D (modelo y mallas; el visor WebGL está más abajo, dentro de la interfaz) ====== */
+// Convierte el diseño de frente en cajas 3D. Ejes: X = izquierda→derecha, Y = hacia arriba (0 = piso), Z = hacia el frente (0 = atrás).
+// Cada pieza ocupa desde z = 0 (atrás) hasta z = su fondo (prof). El tubo para ropa es un cilindro centrado en el fondo del mueble.
+function modelo3D(d) {
+  const A = +d.ancho || 0, Hh = +d.alto || 0, P = +d.prof || 0;
+  const cajas = [], tubos = [];
+  (d.el || []).forEach(e => {
+    const x0 = +e.x, esp = +e.esp, largo = +e.largo;
+    if (e.tubo) {
+      tubos.push({ id: e.id, nombre: e.nombre, x0, x1: x0 + largo, cy: Hh - (+e.y + esp / 2), cz: P / 2, r: esp / 2 });
+      return;
+    }
+    const horiz = e.orient !== 'V';
+    const w = horiz ? largo : esp, h = horiz ? esp : largo, prof = +e.prof > 0 ? +e.prof : P;
+    cajas.push({ id: e.id, nombre: e.nombre, x0, x1: x0 + w, y0: Hh - (+e.y + h), y1: Hh - +e.y, z0: 0, z1: prof });
+  });
+  const xs = [0, A], ys = [0, Hh], zs = [0, P];
+  cajas.forEach(c => { xs.push(c.x0, c.x1); ys.push(c.y0, c.y1); zs.push(c.z0, c.z1); });
+  tubos.forEach(t => { xs.push(t.x0, t.x1); ys.push(t.cy - t.r, t.cy + t.r); zs.push(t.cz - t.r, t.cz + t.r); });
+  const b = { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys), z0: Math.min(...zs), z1: Math.max(...zs) };
+  return { A, Hh, P, cajas, tubos, b };
+}
+function rgbHex(h) {
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(String(h || ''));
+  return m ? [parseInt(m[1], 16) / 255, parseInt(m[2], 16) / 255, parseInt(m[3], 16) / 255] : [0.8, 0.7, 0.5];
+}
+// Arma los vértices (pos 3 + normal 3 + color 3) de los triángulos y de las líneas (aristas, piso, rejilla).
+function mallas3D(m, selId, colorFn, opts) {
+  opts = opts || {};
+  const tri = [], lin = [];
+  const v = (arr, p, n, c) => arr.push(p[0], p[1], p[2], n[0], n[1], n[2], c[0], c[1], c[2]);
+  const N0 = [0, 0, 0], tinta = [0.17, 0.13, 0.09], rojo = [0.88, 0, 0];
+  const quad = (arr, p, n, c) => { [0, 1, 2, 0, 2, 3].forEach(i => v(arr, p[i], n, c)); };
+  const linea = (p, q, c) => { v(lin, p, N0, c); v(lin, q, N0, c); };
+
+  // piso y rejilla (cada 10 cm, más marcada cada 50)
+  const mg = 30, gx0 = Math.floor((m.b.x0 - mg) / 10) * 10, gx1 = Math.ceil((m.b.x1 + mg) / 10) * 10;
+  const gz0 = Math.floor((m.b.z0 - mg) / 10) * 10, gz1 = Math.ceil((m.b.z1 + mg) / 10) * 10;
+  quad(tri, [[gx0, -0.05, gz1], [gx1, -0.05, gz1], [gx1, -0.05, gz0], [gx0, -0.05, gz0]], [0, 1, 0], [0.93, 0.89, 0.83]);
+  if ((gx1 - gx0) / 10 <= 80 && (gz1 - gz0) / 10 <= 80) {
+    for (let x = gx0; x <= gx1; x += 10) linea([x, 0, gz0], [x, 0, gz1], x % 50 === 0 ? [0.72, 0.65, 0.55] : [0.85, 0.79, 0.7]);
+    for (let z = gz0; z <= gz1; z += 10) linea([gx0, 0, z], [gx1, 0, z], z % 50 === 0 ? [0.72, 0.65, 0.55] : [0.85, 0.79, 0.7]);
+  }
+  const fc = colorFn ? colorFn : () => '#d9b585';
+  m.cajas.forEach(c => {
+    const col = rgbHex(fc(c.nombre)), sel = c.id === selId, ec = sel ? rojo : tinta;
+    const { x0, x1, y0, y1, z0, z1 } = c;
+    const f = (n, p) => quad(tri, p, n, col);
+    f([0, 0, 1], [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]]);
+    f([0, 0, -1], [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]]);
+    f([1, 0, 0], [[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]]);
+    f([-1, 0, 0], [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]]);
+    f([0, 1, 0], [[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]]);
+    f([0, -1, 0], [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]]);
+    const P = [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]];
+    [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]].forEach(([a, b]) => linea(P[a], P[b], ec));
+  });
+  const NS = 20;
+  m.tubos.forEach(t => {
+    const col = rgbHex(fc(t.nombre)), sel = t.id === selId, ec = sel ? rojo : tinta;
+    for (let i = 0; i < NS; i++) {
+      const a0 = i / NS * 2 * Math.PI, a1 = (i + 1) / NS * 2 * Math.PI;
+      const p = a => [t.cy + t.r * Math.cos(a), t.cz + t.r * Math.sin(a)], n = a => [0, Math.cos(a), Math.sin(a)];
+      const q0 = p(a0), q1 = p(a1);
+      [[t.x0, q0, a0], [t.x1, q0, a0], [t.x1, q1, a1], [t.x0, q0, a0], [t.x1, q1, a1], [t.x0, q1, a1]].forEach(([x, q, a]) => v(tri, [x, q[0], q[1]], n(a), col));
+      [[t.x0, -1], [t.x1, 1]].forEach(([x, sg]) => { v(tri, [x, t.cy, t.cz], [sg, 0, 0], col); v(tri, [x, q0[0], q0[1]], [sg, 0, 0], col); v(tri, [x, q1[0], q1[1]], [sg, 0, 0], col); });
+      linea([t.x0, q0[0], q0[1]], [t.x0, q1[0], q1[1]], ec); linea([t.x1, q0[0], q0[1]], [t.x1, q1[0], q1[1]], ec);
+    }
+    [[0, 6], [5, 11], [10, 16], [15, 1]].forEach(([k]) => { const a = k / 20 * 2 * Math.PI; const y = t.cy + t.r * Math.cos(a), z = t.cz + t.r * Math.sin(a); linea([t.x0, y, z], [t.x1, y, z], ec); });
+  });
+  if (opts.caja) { // caja del mueble (ancho × alto × fondo) como referencia
+    const { A, Hh, P } = m, g = [0.55, 0.5, 0.42];
+    const Q = [[0, 0, 0], [A, 0, 0], [A, Hh, 0], [0, Hh, 0], [0, 0, P], [A, 0, P], [A, Hh, P], [0, Hh, P]];
+    [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]].forEach(([a, b]) => linea(Q[a], Q[b], g));
+  }
+  return { tri: new Float32Array(tri), lin: new Float32Array(lin), nTri: tri.length / 9, nLin: lin.length / 9 };
+}
+// Matrices 4×4 (columna mayor) para el visor
+function m4mul(a, b) { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = s; } return o; }
+function m4persp(f, asp, n, fa) { const t = 1 / Math.tan(f / 2), o = new Float32Array(16); o[0] = t / asp; o[5] = t; o[10] = (fa + n) / (n - fa); o[11] = -1; o[14] = 2 * fa * n / (n - fa); return o; }
+function m4look(e, c, u) {
+  let zx = e[0] - c[0], zy = e[1] - c[1], zz = e[2] - c[2], l = Math.hypot(zx, zy, zz); zx /= l; zy /= l; zz /= l;
+  let xx = u[1] * zz - u[2] * zy, xy = u[2] * zx - u[0] * zz, xz = u[0] * zy - u[1] * zx; l = Math.hypot(xx, xy, xz); xx /= l; xy /= l; xz /= l;
+  const yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx;
+  return new Float32Array([xx, yx, zx, 0, xy, yy, zy, 0, xz, yz, zz, 0, -(xx * e[0] + xy * e[1] + xz * e[2]), -(yx * e[0] + yy * e[1] + yz * e[2]), -(zx * e[0] + zy * e[1] + zz * e[2]), 1]);
+}
+const VISTAS_3D = { iso: [35, 22], frente: [0, 0], lado: [90, 0], atras: [180, 0], arriba: [0, 88] };
+
 /* ====== INTERFAZ ====== */
 if (typeof document !== 'undefined') {
   const CLAVE = 'calcMuebles_v1';
@@ -1485,6 +1573,7 @@ if (typeof document !== 'undefined') {
     }));
     cv.innerHTML = g;
     pintarResumenDiseno();
+    pedir3D();
   }
   function piezasDeMueble(i) {
     sincronizar();
@@ -1818,6 +1907,7 @@ if (typeof document !== 'undefined') {
   function mostrarVista(v) {
     vistaActual = v;
     $('vista-cortes').hidden = v !== 'cortes';
+    if (v === 'cortes') pedir3D();
     $('vista-hab').hidden = v !== 'hab';
     document.querySelectorAll('#nav-vistas button').forEach(b => b.classList.toggle('act', b.dataset.vista === v));
     const u = cargarUI(); u.vista = v; guardarUI(u);
@@ -2468,6 +2558,96 @@ if (typeof document !== 'undefined') {
   function refrescarHab() { habProbe = null; pintarHabTabla(); pintarHabCanvas(); pintarHabMedidas(); pintarHabEspacios(); pintarHabPuertaEd(); }
   function pintarHab() { $('hab-paso-on').checked = !!(estado.habPaso && estado.habPaso.on); $('hab-paso').value = (estado.habPaso && estado.habPaso.cm) || 60; pintarPresetsHab(+$('hab-preset').value || 0); pintarHabTabs(); pintarHabParedes(); pintarHabPuertaForm(); refrescarHab(); }
 
+  /* ---- Vista 3D del mueble (WebGL) ---- */
+  let visor3D = null, visor3DFallo = false, pend3D = false;
+  function crearVisor3D(cv) {
+    const gl = cv.getContext('webgl', { antialias: true, preserveDrawingBuffer: true }) || cv.getContext('experimental-webgl', { preserveDrawingBuffer: true });
+    if (!gl) throw new Error('sin WebGL');
+    const sh = (t, src) => { const o = gl.createShader(t); gl.shaderSource(o, src); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
+    const pr = gl.createProgram();
+    gl.attachShader(pr, sh(gl.VERTEX_SHADER, 'attribute vec3 aPos;attribute vec3 aNor;attribute vec3 aCol;uniform mat4 uVP;uniform mat3 uRot;varying vec3 vC;varying vec3 vN;void main(){gl_Position=uVP*vec4(aPos,1.0);vN=uRot*aNor;vC=aCol;}'));
+    gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, 'precision mediump float;varying vec3 vC;varying vec3 vN;uniform float uLit;void main(){vec3 n=normalize(vN+vec3(0.0,0.0,0.0001));float a=max(dot(n,normalize(vec3(0.35,0.55,0.75))),0.0);float b=max(dot(n,normalize(vec3(-0.6,0.2,0.3))),0.0)*0.25;float s=0.42+0.58*a+b;gl_FragColor=vec4(uLit>0.5?vC*min(s,1.08):vC,1.0);}'));
+    gl.linkProgram(pr);
+    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
+    gl.useProgram(pr);
+    const loc = { pos: gl.getAttribLocation(pr, 'aPos'), nor: gl.getAttribLocation(pr, 'aNor'), col: gl.getAttribLocation(pr, 'aCol'), vp: gl.getUniformLocation(pr, 'uVP'), rot: gl.getUniformLocation(pr, 'uRot'), lit: gl.getUniformLocation(pr, 'uLit') };
+    const bufT = gl.createBuffer(), bufL = gl.createBuffer();
+    const V = { yaw: 35, pitch: 22, zoom: 1 };
+    let modelo = null, sel = null, mallas = null;
+    function dibujar() {
+      if (!modelo) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2), w = Math.max(10, Math.round(cv.clientWidth * dpr)), h = Math.max(10, Math.round(cv.clientHeight * dpr));
+      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+      gl.viewport(0, 0, w, h);
+      gl.clearColor(0.97, 0.95, 0.91, 1); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      const b = modelo.b, c = [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2];
+      const rad = Math.max(10, 0.5 * Math.hypot(b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0)), fov = 35 * Math.PI / 180;
+      const dist = rad / Math.sin(fov / 2) * 1.05 / V.zoom, yw = V.yaw * Math.PI / 180, pt = V.pitch * Math.PI / 180;
+      const eye = [c[0] + dist * Math.cos(pt) * Math.sin(yw), c[1] + dist * Math.sin(pt), c[2] + dist * Math.cos(pt) * Math.cos(yw)];
+      const view = m4look(eye, c, [0, 1, 0]), vp = m4mul(m4persp(fov, w / h, dist * 0.05, dist * 4), view);
+      gl.uniformMatrix4fv(loc.vp, false, vp);
+      gl.uniformMatrix3fv(loc.rot, false, new Float32Array([view[0], view[1], view[2], view[4], view[5], view[6], view[8], view[9], view[10]]));
+      const pasar = (buf, datos, modo, n, lit) => {
+        gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, datos, gl.DYNAMIC_DRAW);
+        [[loc.pos, 0], [loc.nor, 12], [loc.col, 24]].forEach(([l, o]) => { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 3, gl.FLOAT, false, 36, o); });
+        gl.uniform1f(loc.lit, lit); gl.drawArrays(modo, 0, n);
+      };
+      gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1, 1);
+      pasar(bufT, mallas.tri, gl.TRIANGLES, mallas.nTri, 1);
+      gl.disable(gl.POLYGON_OFFSET_FILL);
+      pasar(bufL, mallas.lin, gl.LINES, mallas.nLin, 0);
+    }
+    function poner(m, s, colorFn, opts) { modelo = m; sel = s; mallas = mallas3D(m, s, colorFn, opts); dibujar(); }
+    // girar con el mouse / el dedo, acercar con la rueda o pellizcando
+    const ptrs = new Map(); let pinch = 0;
+    cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); pinch = 0; cv.style.cursor = 'grabbing'; });
+    cv.addEventListener('pointermove', e => {
+      if (!ptrs.has(e.pointerId)) return;
+      const p = ptrs.get(e.pointerId);
+      if (ptrs.size === 1) { V.yaw -= (e.clientX - p[0]) * 0.45; V.pitch = Math.max(-10, Math.min(89, V.pitch + (e.clientY - p[1]) * 0.35)); }
+      ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+      if (ptrs.size === 2) { const [a, b] = [...ptrs.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) V.zoom = Math.max(0.3, Math.min(6, V.zoom * d / pinch)); pinch = d; }
+      dibujar();
+    });
+    const suelta = e => { ptrs.delete(e.pointerId); pinch = 0; if (!ptrs.size) cv.style.cursor = 'grab'; };
+    cv.addEventListener('pointerup', suelta); cv.addEventListener('pointercancel', suelta);
+    cv.addEventListener('wheel', e => { e.preventDefault(); V.zoom = Math.max(0.3, Math.min(6, V.zoom * Math.exp(-e.deltaY * 0.0012))); dibujar(); }, { passive: false });
+    cv.addEventListener('dblclick', () => { Object.assign(V, { yaw: 35, pitch: 22, zoom: 1 }); dibujar(); });
+    return {
+      poner, dibujar,
+      vista(n) { const t = VISTAS_3D[n] || VISTAS_3D.iso; V.yaw = t[0]; V.pitch = t[1]; V.zoom = 1; dibujar(); },
+      estado: V,
+      png() { dibujar(); return cv.toDataURL('image/png'); },
+    };
+  }
+  function pedir3D() {
+    if (pend3D) return; pend3D = true;
+    requestAnimationFrame(() => { pend3D = false; dibujar3D(); });
+  }
+  function dibujar3D() {
+    const sec = $('v3d-sec'), cv = $('v3d-canvas');
+    if (!sec || !cv || sec.classList.contains('colapsada') || $('vista-cortes').hidden || !cv.clientWidth) return;
+    if (!visor3D && !visor3DFallo) { try { visor3D = crearVisor3D(cv); } catch (e) { visor3DFallo = true; } }
+    if (visor3DFallo) { $('v3d-msg').innerHTML = '<div class="aviso">⚠ Este navegador no permite gráficos 3D (WebGL). Probá con Chrome, Safari o Firefox actualizados.</div>'; return; }
+    const d = dis(), m = modelo3D(d), vacio = !m.cajas.length && !m.tubos.length;
+    $('v3d-msg').innerHTML = vacio ? '<p class="hint">Todavía no hay piezas en el diseño: agregalas en el Diseñador y aparecen aquí.</p>' : '';
+    visor3D.poner(m, selId, colorDe, { caja: $('v3d-caja').checked || vacio });
+    $('v3d-info').innerHTML = `<b>${esc(estado.muebles[estado.activo].nombre)}</b> · ${fN(d.ancho)} de ancho × ${fN(d.alto)} de alto × ${fN(d.prof)} de fondo (cm) · ${m.cajas.length} pieza(s) de madera${m.tubos.length ? ' + ' + m.tubos.length + ' tubo(s)' : ''}`;
+    $('v3d-leyenda').innerHTML = vacio ? '' : leyendaHTML(d.el.map(e => e.nombre));
+  }
+  $('v3d-botones').addEventListener('click', ev => {
+    const b = ev.target.closest('button[data-v]'); if (!b || !visor3D) return;
+    visor3D.vista(b.dataset.v);
+  });
+  $('v3d-caja').addEventListener('change', pedir3D);
+  $('v3d-png').addEventListener('click', () => {
+    if (!visor3D) { alert('La vista 3D todavía no está lista.'); return; }
+    const a = document.createElement('a'); a.href = visor3D.png();
+    a.download = 'mueble-3d-' + estado.muebles[estado.activo].nombre.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w-]+/g, '_') + '.png'; a.click();
+  });
+  window.addEventListener('resize', pedir3D);
+
   /* ---- Secciones contraíbles ---- */
   const CLAVE_UI = 'calcMuebles_ui';
   function cargarUI() { try { return JSON.parse(localStorage.getItem(CLAVE_UI)) || {}; } catch (e) { return {}; } }
@@ -2475,6 +2655,7 @@ if (typeof document !== 'undefined') {
   function seccionesCard() { return [...document.querySelectorAll('main.pagina > section.card')].filter(sec => sec.querySelector(':scope > h2')); }
   function aplicarColapso(sec, colapsar) {
     sec.classList.toggle('colapsada', colapsar);
+    if (!colapsar) pedir3D();
     const h = sec.querySelector(':scope > h2');
     if (h) h.setAttribute('aria-expanded', colapsar ? 'false' : 'true');
   }
@@ -2529,6 +2710,7 @@ if (typeof document !== 'undefined') {
   pintarPresetsHab(0);
   iniciarColapsables();
   mostrarVista(cargarUI().vista === 'hab' ? 'hab' : 'cortes');
+  pedir3D();
 }
 
-if (typeof module !== 'undefined') module.exports = { esL, ajustarL, areaItem, puntosL, partesHab, partesObst, distLibresItem, numerosDeDiseno, LADOS, frenteVisual, frenteLocalDesdeVisual, obstaculosHab, distLibres, espaciosEntre, espaciosLibres, cabeEnLibre, geomHab, rectDentro, distParedes, ubicarPuerta, cerrarParedes, paredesRect, esRectangular, PRESETS_HAB, nuevaHab, rectHab, revisarHabitacion, posicionLibre, snapMove, revisarDiseno, calcularPlano, svgPlano, retazosDe, colorDe, calcularPlan, PLANTILLAS, piezasDesdeDiseno, materialesDesdeDiseno };
+if (typeof module !== 'undefined') module.exports = { modelo3D, mallas3D, rgbHex, m4mul, m4persp, m4look, esL, ajustarL, areaItem, puntosL, partesHab, partesObst, distLibresItem, numerosDeDiseno, LADOS, frenteVisual, frenteLocalDesdeVisual, obstaculosHab, distLibres, espaciosEntre, espaciosLibres, cabeEnLibre, geomHab, rectDentro, distParedes, ubicarPuerta, cerrarParedes, paredesRect, esRectangular, PRESETS_HAB, nuevaHab, rectHab, revisarHabitacion, posicionLibre, snapMove, revisarDiseno, calcularPlano, svgPlano, retazosDe, colorDe, calcularPlan, PLANTILLAS, piezasDesdeDiseno, materialesDesdeDiseno };

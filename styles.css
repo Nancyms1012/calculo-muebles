@@ -136,3 +136,6 @@ body.print-hab #hab-sec-med{break-before:page}
 #hab-libres-lista li{margin:3px 0}
 .solo-L[hidden]{display:none}
 #hab-forma-ed .hint{font-size:.85rem}
+.v3d-canvas{width:100%;height:440px;display:block;border:1px solid #c9b9a6;border-radius:8px;background:#f7f2e8;touch-action:none;cursor:grab;margin:8px 0}
+#v3d-botones{margin-bottom:6px}
+@media (max-width:600px){.v3d-canvas{height:340px}}

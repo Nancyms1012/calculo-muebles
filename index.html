@@ -82,6 +82,25 @@
     <button id="d-limpiar" class="danger">Borrar todo el diseño</button>
   </section>
 
+  <section class="card" id="v3d-sec">
+    <h2>🧊 Vista 3D del mueble</h2>
+    <p class="hint">Así se ve el mueble armado con las piezas de tu diseño. <b>Arrastrá</b> para girarlo, usá la <b>rueda del mouse o pellizcá</b> para acercar, y <b>doble clic</b> para volver a la vista inicial. Se actualiza solo cuando cambiás el diseño; la pieza seleccionada en el diseñador se marca en rojo. Las piezas se apoyan contra la parte de atrás y su fondo crece hacia el frente.</p>
+    <div id="v3d-botones" class="no-print">
+      <button data-v="iso">🔄 Vista 3D</button>
+      <button data-v="frente">Frente</button>
+      <button data-v="lado">Lado</button>
+      <button data-v="atras">Atrás</button>
+      <button data-v="arriba">Arriba</button>
+      <label class="check"><input type="checkbox" id="v3d-caja"> Mostrar la caja del mueble</label>
+    </div>
+    <div id="v3d-msg"></div>
+    <canvas id="v3d-canvas" class="v3d-canvas"></canvas>
+    <div id="v3d-info" class="hint"></div>
+    <div id="v3d-leyenda"></div>
+    <div class="no-print"><button id="v3d-png">⬇ Descargar imagen (PNG)</button></div>
+    <p class="hint">Las “piezas adicionales” de la sección 2 no aparecen aquí porque no tienen una posición en el diseño.</p>
+  </section>
+
   <section class="card">
     <h2>2. Piezas a cortar</h2>
     <p class="hint">Se calculan <b>automáticamente</b> a partir de tu diseño. Todas las medidas en centímetros (cm). “Largo” es la medida a lo largo de la veta.</p>
