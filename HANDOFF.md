@@ -160,7 +160,8 @@ Orden de reglas (cada una puede traer `fix` automático):
 - Datos: `diseno.puertas=[{x,y,w,h,esp,bisagra}]`, `diseno.cajones=[{x,y,w,h,prof}]`, `diseno.holgura` (1,3). Se inicializan en `nuevoDiseno()`, `migrar()` y `dis()`. Sin ids: los códigos son por posición (P1…, C1…).
 - Lógica pura (exportada): `geomCajon`, `piezasPuertasCajones`, `herrajesPuertasCajones`, `puertasPorDelante`, `espaciosDiseno`, `profCorredera`, `revisarPuertasCajones`, `ordNums`/`etq` (códigos mezclados número/texto). `modelo3D(d,{p,c})` devuelve `puertas` y `cajones`; `mallas3D` los gira/desliza según `m.pT`/`m.cT` (0–1).
 - Los códigos P/C van como `nums` de texto: ordenar y mostrar siempre con `ordNums` y `etq`.
-- UI: panel `#pc-panel`; las tablas usan `data-pu`/`data-ca` (no `data-d`, que es de las tablas del diseño).
+- `data-sub` puede tener varias sub-pestañas separadas por espacio (`mostrarSub` usa `split(' ')`).
+- UI: panel `#pc-panel` (un `<details class="sub-det">`); las tablas usan `data-pu`/`data-ca` (no `data-d`, que es de las tablas del diseño).
 
 ## 5. Convenciones de dibujo
 

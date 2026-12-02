@@ -140,4 +140,9 @@ Respuestas de Nancy: (1) puertas **delante con bisagras**; (2) cajones con **cor
 - **Contame tu idea**: entiende “2 puertas”, “3 cajones”, “3 cajones a la derecha”; cómoda sin más datos = 3 cajones; mesa de noche = 1 cajón + 1 repisa; las puertas ya no son “piezas adicionales”.
 - **Sub-pestañas en Cortes** (pedido de Nancy): 📝 Lo que necesito (notas + 1. Diseño del mueble) · ✏ Diseñador (con 3D) · 💡 Contame tu idea · 🧮 Piezas y resultado (piezas, tablas, calcular, resultado, revisión, plano, respaldo; la 4.ª la agregué yo para no dejar esas secciones sin lugar).
 
+**Ajustes posteriores (pedidos de Nancy):**
+- “Contraer todas / Expandir todas” actúa sobre la sub-pestaña visible y también cierra los bloques desplegables del Diseñador (Puertas y cajones, Lista de tablas).
+- **Contame tu idea** muestra ahí mismo el dibujo de frente (`#ia-canvas`) y la Vista 3D (la sección 3D lleva `data-sub="diseno idea"`); ya no hace falta ir al Diseñador.
+- **Piezas y resultado**: desplegable “Muebles que voy a hacer” (`#inc-det`) para elegir qué muebles entran al cálculo; es el mismo dato `incluir` de las casillas ✔ de las pestañas de muebles.
+
 **Otras pendientes menores:** ver `HANDOFF.md` §9 (ideas) y la pregunta antigua: *¿la división del cuarto de su hija necesita una abertura o puerta?* (hoy las puertas solo van en las paredes del contorno).

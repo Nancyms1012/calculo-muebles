@@ -1894,7 +1894,21 @@ if (typeof document !== 'undefined') {
   /* ---- Muebles ---- */
   function pintarTabs() {
     $('m-tabs').innerHTML = estado.muebles.map((m, i) => `<span class="tabw${m.incluir === false ? ' off' : ''}"><input type="checkbox" data-inc="${i}" title="Incluir en el cálculo de tablas"${m.incluir !== false ? ' checked' : ''}><button class="tab${i === estado.activo ? ' act' : ''}" data-mi="${i}">${esc(m.nombre)}</button></span>`).join('');
+    pintarFiltro();
   }
+  function cuentaPiezas(mu) { return piezasDesdeDiseno(mu.diseno.el).concat(piezasPuertasCajones(mu.diseno), mu.piezas || []).reduce((t, p) => t + (+p.cant || 0), 0); }
+  function pintarFiltro() {
+    const n = estado.muebles.filter(m => m.incluir !== false).length;
+    $('inc-resumen').textContent = `🪑 Muebles que voy a hacer: ${n} de ${estado.muebles.length} ▾`;
+    $('inc-lista').innerHTML = estado.muebles.map((m, i) => `<label class="${m.incluir === false ? 'off' : ''}"><input type="checkbox" data-incf="${i}"${m.incluir !== false ? ' checked' : ''}> <b>${esc(m.nombre)}</b> <span class="hint">${cuentaPiezas(m)} piezas</span></label>`).join('');
+  }
+  function cambiaInclusion() { guardar(); pintarTabs(); $('m-total').textContent = textoTotal(); }
+  $('inc-lista').addEventListener('change', ev => {
+    const c = ev.target.closest('input[data-incf]'); if (!c) return;
+    estado.muebles[+c.dataset.incf].incluir = c.checked; cambiaInclusion();
+  });
+  $('inc-todos').addEventListener('click', () => { estado.muebles.forEach(m => { m.incluir = true; }); cambiaInclusion(); });
+  $('inc-ninguno').addEventListener('click', () => { estado.muebles.forEach(m => { m.incluir = false; }); cambiaInclusion(); });
   function pintarMuebles() {
     pintarTabs();
     $('m-nombre').value = estado.muebles[estado.activo].nombre;
@@ -1994,6 +2008,8 @@ if (typeof document !== 'undefined') {
       g += `<circle pointer-events="none" cx="${v.x + v.w / 2}" cy="${t.y + t.h / 2}" r="${rr}" fill="none" stroke="#fff" stroke-width="${fs * 0.3}"/><circle pointer-events="none" cx="${v.x + v.w / 2}" cy="${t.y + t.h / 2}" r="${rr}" fill="none" stroke="#222" stroke-width="${fs * 0.12}" stroke-dasharray="${fs * 0.3} ${fs * 0.2}"/>`;
     }));
     cv.innerHTML = g;
+    const iv = $('ia-canvas');
+    if (iv) { iv.setAttribute('viewBox', cv.getAttribute('viewBox')); iv.innerHTML = g; $('ia-vista').hidden = !(d.el.length || d.puertas.length || d.cajones.length); }
     pintarResumenDiseno();
     pedir3D();
   }
@@ -2408,7 +2424,7 @@ if (typeof document !== 'undefined') {
   const SUBS = ['necesito', 'diseno', 'idea', 'calculo'];
   function mostrarSub(sub) {
     if (!SUBS.includes(sub)) sub = 'necesito';
-    document.querySelectorAll('#vista-cortes > section[data-sub]').forEach(sec => sec.classList.toggle('sub-oculta', sec.dataset.sub !== sub));
+    document.querySelectorAll('#vista-cortes > section[data-sub]').forEach(sec => sec.classList.toggle('sub-oculta', !sec.dataset.sub.split(' ').includes(sub)));
     document.querySelectorAll('#sub-nav button').forEach(b => b.classList.toggle('act', b.dataset.sub === sub));
     const u = cargarUI(); u.sub = sub; guardarUI(u);
     pedir3D();
@@ -3239,7 +3255,7 @@ if (typeof document !== 'undefined') {
     guardarUI(u);
   }
   function expandir(sec) {
-    if (sec && sec.dataset.sub && sec.classList.contains('sub-oculta')) mostrarSub(sec.dataset.sub);
+    if (sec && sec.dataset.sub && sec.classList.contains('sub-oculta')) mostrarSub(sec.dataset.sub.split(' ')[0]);
     if (sec && sec.classList.contains('colapsada')) { aplicarColapso(sec, false); guardarColapsadas(); }
   }
   function iniciarColapsables() {
@@ -3265,8 +3281,10 @@ if (typeof document !== 'undefined') {
     barra.className = 'barra-secciones no-print';
     barra.innerHTML = '<button id="sec-contraer">▸ Contraer todas</button> <button id="sec-expandir">▾ Expandir todas</button>';
     secs[0].parentNode.insertBefore(barra, secs[0]);
-    barra.querySelector('#sec-contraer').addEventListener('click', () => { seccionesCard().forEach(sec => aplicarColapso(sec, true)); guardarColapsadas(); });
-    barra.querySelector('#sec-expandir').addEventListener('click', () => { seccionesCard().forEach(sec => aplicarColapso(sec, false)); guardarColapsadas(); });
+    const visibles = () => seccionesCard().filter(sec => !sec.classList.contains('sub-oculta') && sec.closest('main').id === (vistaActual === 'hab' ? 'vista-hab' : 'vista-cortes'));
+    const detalles = ab => visibles().forEach(sec => sec.querySelectorAll('details.sub-det').forEach(dt => { dt.open = ab; }));
+    barra.querySelector('#sec-contraer').addEventListener('click', () => { visibles().forEach(sec => aplicarColapso(sec, true)); detalles(false); guardarColapsadas(); });
+    barra.querySelector('#sec-expandir').addEventListener('click', () => { visibles().forEach(sec => aplicarColapso(sec, false)); detalles(true); guardarColapsadas(); });
   }
 
   function iniciar() {

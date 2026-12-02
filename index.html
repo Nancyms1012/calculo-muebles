@@ -43,6 +43,11 @@
     <p class="hint">Tocá un ejemplo para probar:</p>
     <div id="ia-ejemplos"></div>
     <div id="ia-res"></div>
+    <div id="ia-vista" hidden>
+      <h3>👀 Así va quedando (de frente)</h3>
+      <p class="hint">Es el mueble de la pestaña activa. Abajo está la Vista 3D con botones para abrir puertas y cajones. Para mover tablas o cambiar medidas usá la pestaña “Diseñador”.</p>
+      <svg id="ia-canvas" class="canvas" xmlns="http://www.w3.org/2000/svg"></svg>
+    </div>
     <details class="paredes-det">
       <summary>¿Qué palabras entiende?</summary>
       <ul class="hint">
@@ -100,8 +105,9 @@
       <button id="d-add-h">+ Otra horizontal</button>
       <button id="d-add-v">+ Otra vertical</button>
     </div>
-    <div id="pc-panel" class="pc-panel">
-      <p class="hint"><b>Puertas y cajones:</b> las puertas van por delante con bisagras (cubren el frente); los cajones llevan correderas metálicas y su fondo es del mismo material. Todas las medidas salen solas y aparecen en la lista de cortes con los códigos <b>P1, P2…</b> y <b>C1, C2…</b></p>
+    <details id="pc-panel" class="pc-panel sub-det" open>
+      <summary><b>🚪🗄 Puertas y cajones</b></summary>
+      <p class="hint"> las puertas van por delante con bisagras (cubren el frente); los cajones llevan correderas metálicas y su fondo es del mismo material. Todas las medidas salen solas y aparecen en la lista de cortes con los códigos <b>P1, P2…</b> y <b>C1, C2…</b></p>
       <div class="row">
         <label>Cantidad de puertas<select id="pu-n"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
         <button id="pu-poner" class="primary">🚪 Poner puertas</button>
@@ -123,22 +129,24 @@
         <table id="ca-tabla"><thead><tr><th></th><th>Ancho abertura</th><th>Alto abertura</th><th>Izq.</th><th>Arriba</th><th>Corredera (largo)</th><th></th></tr></thead><tbody></tbody></table>
       </div>
       <div id="pc-resumen" class="hint"></div>
-    </div>
+    </details>
     <div id="d-leyenda"></div>
     <svg id="d-canvas" class="canvas" xmlns="http://www.w3.org/2000/svg"></svg>
     <p class="hint">“Profundidad” es el fondo de la tabla (lo que no se ve de frente) y pasa a ser el ancho de la pieza.</p>
+    <details id="d-tabla-det" class="sub-det" open><summary><b>📋 Lista de tablas (medidas)</b></summary>
     <div class="table-wrap">
       <table id="d-tabla">
         <thead><tr><th>Nombre</th><th>Posición</th><th>Largo</th><th>Espesor</th><th>Profundidad</th><th>Izq.</th><th>Arriba</th><th></th></tr></thead>
         <tbody></tbody>
       </table>
     </div>
+    </details>
     <div id="d-resumen" class="hint"></div>
     <button id="d-borrar-sel" class="danger">🗑 Borrar tabla seleccionada</button>
     <button id="d-limpiar" class="danger">Borrar todo el diseño</button>
   </section>
 
-  <section class="card" id="v3d-sec" data-sub="diseno">
+  <section class="card" id="v3d-sec" data-sub="diseno idea">
     <h2>🧊 Vista 3D del mueble</h2>
     <p class="hint">Así se ve el mueble armado con las piezas de tu diseño. <b>Arrastrá</b> para girarlo, usá la <b>rueda del mouse o pellizcá</b> para acercar, y <b>doble clic</b> para volver a la vista inicial. Se actualiza solo cuando cambiás el diseño; la pieza seleccionada en el diseñador se marca en rojo. Las piezas se apoyan contra la parte de atrás y su fondo crece hacia el frente.</p>
     <div id="v3d-botones" class="no-print">
@@ -161,6 +169,14 @@
 
   <section class="card" data-sub="calculo">
     <h2>2. Piezas a cortar</h2>
+    <details id="inc-det" class="inc-det">
+      <summary id="inc-resumen">🪑 Muebles que voy a hacer</summary>
+      <div class="inc-panel">
+        <p class="hint">Marcá los muebles que querés incluir en el cálculo de tablas. Los que dejes sin marcar no se cuentan.</p>
+        <div id="inc-lista"></div>
+        <button id="inc-todos">Marcar todos</button> <button id="inc-ninguno">Quitar todos</button>
+      </div>
+    </details>
     <p class="hint">Se calculan <b>automáticamente</b> a partir de tu diseño. Todas las medidas en centímetros (cm). “Largo” es la medida a lo largo de la veta.</p>
     <div id="piezas-auto"></div>
     <h3>Piezas adicionales (opcional)</h3>

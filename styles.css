@@ -155,3 +155,10 @@ body.print-hab #hab-sec-med{break-before:page}
 @media screen{.card.sub-oculta{display:none!important}}
 .pc-panel{border:1px dashed #c9b9a6;border-radius:8px;padding:10px;margin:10px 0;background:#fffaf2}
 .pc-panel table input{width:70px}
+
+.sub-det>summary{cursor:pointer;margin-bottom:6px}
+.inc-det{border:1px solid #c9b9a6;border-radius:8px;background:#fffaf2;margin:8px 0;padding:8px 10px}
+.inc-det>summary{cursor:pointer;font-weight:bold}
+.inc-panel{margin-top:8px}
+#inc-lista label{display:flex;gap:8px;align-items:center;padding:4px 0;cursor:pointer}
+#inc-lista label.off{opacity:.55}
