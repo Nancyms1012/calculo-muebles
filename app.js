@@ -2009,7 +2009,7 @@ if (typeof document !== 'undefined') {
     }));
     cv.innerHTML = g;
     const iv = $('ia-canvas');
-    if (iv) { iv.setAttribute('viewBox', cv.getAttribute('viewBox')); iv.innerHTML = g; $('ia-vista').hidden = !(d.el.length || d.puertas.length || d.cajones.length); }
+    if (iv) { iv.setAttribute('viewBox', cv.getAttribute('viewBox')); iv.innerHTML = g; $('ia-vista-nombre').textContent = estado.muebles[estado.activo].nombre; $('ia-vista').hidden = !(d.el.length || d.puertas.length || d.cajones.length); }
     pintarResumenDiseno();
     pedir3D();
   }
@@ -3184,6 +3184,10 @@ if (typeof document !== 'undefined') {
     $('ia-texto').value = IDEA_EJEMPLOS[+b.dataset.ej]; estado.ideaTexto = $('ia-texto').value; guardar();
   });
   $('ia-texto').addEventListener('input', () => { estado.ideaTexto = $('ia-texto').value; guardar(); });
+  function actualizaBotonIdea() {
+    const corrige = !!estado.ideaUid && estado.muebles[estado.activo].uid === estado.ideaUid;
+    $('ia-dibujar').textContent = corrige ? '🔁 Corregir y dibujar de nuevo' : '✨ Dibujar mi idea';
+  }
   function dibujarIdea() {
     const texto = $('ia-texto').value.trim();
     if (!texto) { alert('Escribí primero cómo querés el mueble.'); return; }
@@ -3192,26 +3196,31 @@ if (typeof document !== 'undefined') {
       $('ia-res').innerHTML = `<div class="aviso">⚠ No pude entender qué mueble querés. Contame <b>qué mueble es</b> (closet, perchero, librero, zapatera, mueble de TV, escritorio, gabinete, cómoda, mesa de noche), <b>sus medidas</b> y <b>qué lleva</b> (repisas, divisiones, tubo para ropa, puertas). Por ejemplo: <i>“${esc(IDEA_EJEMPLOS[0])}”</i>.</div>`;
       return;
     }
-    const g = construirIdea(it.spec);
     sincronizar();
     const prev = estado.activo;
+    if ($('ia-destino').value === 'reemplazar' && estado.muebles[prev].uid !== estado.ideaUid && (dis().el.length || dis().puertas.length || dis().cajones.length)
+      && !confirm(`El mueble “${estado.muebles[prev].nombre}” ya tiene un diseño. ¿Reemplazarlo por este dibujo? (Después podés tocar “Deshacer”.)`)) return;
+    const g = construirIdea(it.spec);
     if ($('ia-destino').value === 'nuevo') {
       const uid = Date.now() + Math.random();
       estado.muebles.push({ nombre: it.spec.nombre, diseno: g.diseno, piezas: g.piezas, uid, incluir: true });
-      ideaUndo = { tipo: 'nuevo', prev, uid };
+      ideaUndo = { tipo: 'nuevo', prev, uid, nombrePrev: estado.muebles[prev].nombre };
+      estado.ideaUid = uid;
       irAMueble(estado.muebles.length - 1);
     } else {
       ideaUndo = { tipo: 'reemplazo', mi: prev, uid: estado.muebles[prev].uid, diseno: JSON.parse(JSON.stringify(estado.diseno)), piezas: JSON.parse(JSON.stringify(estado.piezas)), nombre: estado.muebles[prev].nombre };
       estado.diseno = g.diseno; estado.piezas = g.piezas;
-      if (/^Mueble \d+/.test(estado.muebles[prev].nombre)) estado.muebles[prev].nombre = it.spec.nombre;
+      if (/^Mueble \d+/.test(estado.muebles[prev].nombre) || estado.muebles[prev].uid === estado.ideaUid) estado.muebles[prev].nombre = it.spec.nombre;
+      estado.ideaUid = estado.muebles[prev].uid;
       irAMueble(prev);
     }
+    $('ia-destino').value = 'reemplazar'; actualizaBotonIdea();
     const li = a => a.map(x => `<li>${esc(x)}</li>`).join('');
     $('ia-res').innerHTML = `<div class="ok-box"><b>✔ Listo, lo dibujé. Esto es lo que entendí:</b><ul>${li(g.resumen)}</ul></div>`
       + it.supuestos.concat(g.supuestos || []).map(x => `<div class="aviso nota">ℹ ${esc(x)}</div>`).join('')
       + it.avisos.concat(g.avisos).map(x => `<div class="aviso warn">⚠ ${esc(x)}</div>`).join('')
       + `<div class="no-print"><button class="primary" data-ia="ver">✏ Ver en el Diseñador</button> <button class="primary" data-ia="3d">🧊 Ver en 3D</button> <button data-ia="undo">↩ Deshacer</button></div>
-         <p class="hint">Ahora podés ajustar cualquier pieza como en un diseño normal. Si algo no es lo que querías, cambiá la frase y tocá “Dibujar” de nuevo.</p>`;
+         <p class="hint"><b>¿No es lo que querías?</b> Cambiá la frase de arriba y tocá <b>“Corregir y dibujar de nuevo”</b>: se reemplaza este mismo dibujo (no crea otro mueble). “Deshacer” vuelve a como estaba antes de este dibujo.</p>`;
     pedir3D();
   }
   $('ia-dibujar').addEventListener('click', dibujarIdea);
@@ -3220,7 +3229,7 @@ if (typeof document !== 'undefined') {
     if (b.dataset.ia === 'ver') { expandir($('d-canvas').closest('section')); $('d-leyenda').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
     else if (b.dataset.ia === '3d') { expandir($('v3d-sec')); pedir3D(); $('v3d-sec').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
     else if (b.dataset.ia === 'undo' && ideaUndo) {
-      const u = ideaUndo; ideaUndo = null; sincronizar();
+      const u = ideaUndo; ideaUndo = null; sincronizar(); let msg = '';
       const idx = estado.muebles.findIndex(m => m.uid === u.uid);
       if (idx < 0) { $('ia-res').innerHTML = '<p class="hint">Ese mueble ya no está, así que no hay nada que deshacer.</p>'; return; }
       if (u.tipo === 'nuevo') {
@@ -3229,12 +3238,15 @@ if (typeof document !== 'undefined') {
         estado.muebles.splice(idx, 1);
         estado.activo = Math.max(0, Math.min(u.prev, estado.muebles.length - 1));
         estado.diseno = estado.muebles[estado.activo].diseno; estado.piezas = estado.muebles[estado.activo].piezas;
+        estado.ideaUid = null;
+        msg = `↩ Listo: quité el mueble que había dibujado y volviste a “${estado.muebles[estado.activo].nombre}”, que es el que ves ahora.`;
       } else {
         irAMueble(idx);
         estado.diseno = u.diseno; estado.piezas = u.piezas; estado.muebles[idx].nombre = u.nombre; sincronizar();
+        msg = `↩ Listo: “${u.nombre}” volvió a como estaba antes del último dibujo.`;
       }
       guardar(); iniciar();
-      $('ia-res').innerHTML = '<p class="hint">↩ Listo, volví al diseño anterior.</p>';
+      $('ia-res').innerHTML = `<p class="hint">${esc(msg)}</p>`;
     }
   });
 
@@ -3290,7 +3302,7 @@ if (typeof document !== 'undefined') {
   function iniciar() {
     pintarMuebles();
     $('notas').value = estado.notas || '';
-    $('ia-texto').value = estado.ideaTexto || ''; $('ia-destino').value = dis().el.length ? 'nuevo' : 'reemplazar';
+    $('ia-texto').value = estado.ideaTexto || ''; $('ia-destino').value = (estado.ideaUid && estado.muebles[estado.activo].uid === estado.ideaUid) || !dis().el.length ? 'reemplazar' : 'nuevo'; actualizaBotonIdea();
     $('d-ancho').value = dis().ancho; $('d-alto').value = dis().alto; $('d-prof').value = dis().prof; $('d-esp').value = dis().esp;
     pintarTablaDiseno(); pintarCanvas();
     $('kerf').value = estado.kerf;

@@ -36,7 +36,7 @@
     <textarea id="ia-texto" rows="3" placeholder="Ej: Closet de 120 de ancho, 200 de alto y 55 de fondo con tubo para ropa a la izquierda y 4 repisas a la derecha"></textarea>
     <div class="row">
       <label>Dibujarlo en
-        <select id="ia-destino"><option value="nuevo">Un mueble nuevo (otra pestaña)</option><option value="reemplazar">Reemplazar el diseño de este mueble</option></select>
+        <select id="ia-destino"><option value="nuevo">Un mueble nuevo (otra pestaña)</option><option value="reemplazar">En el mueble que estoy viendo (reemplaza su diseño)</option></select>
       </label>
       <button id="ia-dibujar" class="primary big">✨ Dibujar mi idea</button>
     </div>
@@ -44,7 +44,7 @@
     <div id="ia-ejemplos"></div>
     <div id="ia-res"></div>
     <div id="ia-vista" hidden>
-      <h3>👀 Así va quedando (de frente)</h3>
+      <h3>👀 Así va quedando: <span id="ia-vista-nombre"></span></h3>
       <p class="hint">Es el mueble de la pestaña activa. Abajo está la Vista 3D con botones para abrir puertas y cajones. Para mover tablas o cambiar medidas usá la pestaña “Diseñador”.</p>
       <svg id="ia-canvas" class="canvas" xmlns="http://www.w3.org/2000/svg"></svg>
     </div>

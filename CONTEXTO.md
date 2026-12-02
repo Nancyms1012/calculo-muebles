@@ -145,4 +145,6 @@ Respuestas de Nancy: (1) puertas **delante con bisagras**; (2) cajones con **cor
 - **Contame tu idea** muestra ahí mismo el dibujo de frente (`#ia-canvas`) y la Vista 3D (la sección 3D lleva `data-sub="diseno idea"`); ya no hace falta ir al Diseñador.
 - **Piezas y resultado**: desplegable “Muebles que voy a hacer” (`#inc-det`) para elegir qué muebles entran al cálculo; es el mismo dato `incluir` de las casillas ✔ de las pestañas de muebles.
 
+- **Corregir la idea** (pedido de Nancy): después de dibujar, el botón pasa a “🔁 Corregir y dibujar de nuevo” y reemplaza **el mismo mueble** (`estado.ideaUid`), sin crear otra pestaña. “Deshacer” vuelve a como estaba antes de ese dibujo; si el dibujo había creado un mueble nuevo, lo quita y avisa a qué mueble volvió (antes confundía porque cambiaba al mueble anterior sin explicar).
+
 **Otras pendientes menores:** ver `HANDOFF.md` §9 (ideas) y la pregunta antigua: *¿la división del cuarto de su hija necesita una abertura o puerta?* (hoy las puertas solo van en las paredes del contorno).
