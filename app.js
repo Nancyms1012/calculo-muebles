@@ -271,6 +271,8 @@ const COLORES = [
   ['Vertical (costado / división)', /costado|lateral|divisi|vertical/, '#FF0DFF'],
   ['Repisa', /repisa|estante/, '#66FFFF'],
   ['Tubo para ropa', /tubo/, '#a9b2ba'],
+  ['Puerta', /puerta/, '#e8c07d'],
+  ['Cajón', /cajon/, '#7fd1a8'],
 ];
 const COLORES_OTROS = ['#e6c84a', '#4fc3c9', '#c98f6b', '#b5d65a', '#e58fd1', '#8aa0e8'];
 function colorDe(nombre) {
@@ -1113,12 +1115,143 @@ function snapMove(it, x, y, hb, o) {
   };
 }
 
+/* ====== PUERTAS Y CAJONES ====== */
+// diseno.puertas = [{x, y, w, h, esp, bisagra:'izq'|'der'}]  (x = desde la izquierda, y = desde ARRIBA; medidas de la puerta ya cerrada, por delante del mueble)
+// diseno.cajones = [{x, y, w, h, prof}]  (x, y, w, h = la abertura del cajón; prof = largo de la corredera)
+// diseno.holgura = espacio (cm) que ocupa cada corredera metálica por lado (1,3 por defecto)
+const HOLG_DEF = 1.3;
+const DESCUENTO_FRENTE = 0.4;   // el frente del cajón y la puerta dejan 0,2 cm por lado
+const BAJA_CAJA = 3.5;          // la caja del cajón queda 3,5 cm más baja que su frente
+const LEVANTA_CAJA = 1;         // y 1 cm separada del piso de la abertura
+const etq = n => typeof n === 'number' ? '#' + n : String(n);
+// Ordena códigos de pieza: números primero (1, 2, 10), luego códigos con letra (C1, C2, P1, P10); quita repetidos.
+function ordNums(a) {
+  return [...new Set(a)].sort((x, y) => {
+    const nx = typeof x === 'number', ny = typeof y === 'number';
+    if (nx && ny) return x - y;
+    if (nx) return -1;
+    if (ny) return 1;
+    return String(x).localeCompare(String(y), 'es', { numeric: true });
+  });
+}
+function holguraDe(d) { const h = parseFloat(d && d.holgura); return h >= 0 ? h : HOLG_DEF; }
+// Medidas de las 5 piezas de un cajón (largo × ancho, en cm) y de su caja.
+function geomCajon(c, e, holg) {
+  const W = +c.w, Ho = +c.h, prof = +c.prof;
+  const hFrente = r(Ho - DESCUENTO_FRENTE), anchoCaja = r(W - 2 * holg), hCaja = r(Math.max(4, hFrente - BAJA_CAJA));
+  return {
+    anchoCaja, hCaja, hFrente,
+    frente: { largo: r(W - DESCUENTO_FRENTE), ancho: hFrente },
+    lado: { largo: r(prof), ancho: hCaja },
+    trasera: { largo: r(anchoCaja - 2 * e), ancho: hCaja },
+    fondo: { largo: r(anchoCaja - 2 * e), ancho: r(prof - e) },
+  };
+}
+// Piezas de madera de puertas y cajones, con códigos P1, P2… y C1, C2… (el mismo código sale en el plano y en la lista de cortes).
+function piezasPuertasCajones(d) {
+  const e = +d.esp || 2, holg = holguraDe(d), m = new Map();
+  const put = (nombre, largo, ancho, espesor, cant, code) => {
+    const k = [nombre, largo, ancho, espesor].join('|');
+    if (!m.has(k)) m.set(k, { nombre, largo, ancho, espesor, cant: 0, nums: [] });
+    const q = m.get(k); q.cant += cant; for (let i = 0; i < cant; i++) q.nums.push(code);
+  };
+  (d.puertas || []).forEach((p, i) => put('Puerta', r(p.h), r(p.w), r(p.esp > 0 ? p.esp : e), 1, 'P' + (i + 1)));
+  (d.cajones || []).forEach((c, i) => {
+    const g = geomCajon(c, e, holg), code = 'C' + (i + 1);
+    put('Cajón frente', g.frente.largo, g.frente.ancho, r(e), 1, code);
+    put('Cajón lado', g.lado.largo, g.lado.ancho, r(e), 2, code);
+    put('Cajón trasera', g.trasera.largo, g.trasera.ancho, r(e), 1, code);
+    put('Cajón fondo', g.fondo.largo, g.fondo.ancho, r(e), 1, code);
+  });
+  return [...m.values()];
+}
+// Bisagras por puerta (según su alto) y correderas por cajón.
+function bisagrasDe(h) { return h <= 100 ? 2 : h <= 150 ? 3 : h <= 200 ? 4 : 5; }
+function herrajesPuertasCajones(d) {
+  const out = [], pu = d.puertas || [], ca = d.cajones || [];
+  if (pu.length) out.push({ nombre: 'Bisagras', cant: pu.reduce((t, p) => t + bisagrasDe(+p.h), 0), detalle: pu.map((p, i) => `P${i + 1}: ${bisagrasDe(+p.h)}`).join(', ') });
+  if (ca.length) {
+    const g = new Map();
+    ca.forEach(c => { const k = r(c.prof); g.set(k, (g.get(k) || 0) + 1); });
+    [...g].sort((a, b) => a[0] - b[0]).forEach(([prof, n]) => out.push({ nombre: `Correderas metálicas de ${fN(prof)} cm (pares)`, cant: n, detalle: `${n} cajón(es)` }));
+  }
+  return out;
+}
+// Puertas que cubren todo el frente (por delante, con 0,2 cm de luz alrededor y entre ellas). 1 puerta: bisagra izquierda.
+function puertasPorDelante(A, H, n, e) {
+  const w = r((A - 0.2 * (n + 1)) / n), out = [];
+  for (let i = 0; i < n; i++) out.push({ x: r(0.2 + i * (w + 0.2)), y: 0.2, w, h: r(H - 0.4), esp: e, bisagra: n === 1 || i < n / 2 ? 'izq' : 'der' });
+  if (n > 1) out.forEach((p, i) => { p.bisagra = i < n / 2 ? 'izq' : 'der'; });
+  // las puertas de los extremos llevan la bisagra en el lado exterior
+  if (n > 1) { out[0].bisagra = 'izq'; out[n - 1].bisagra = 'der'; }
+  return out;
+}
+// Largo de corredera por defecto: lo más largo (de 5 en 5) que cabe en el fondo del mueble.
+function profCorredera(P, e) { return Math.max(10, Math.min(60, Math.floor((P - e - 1) / 5) * 5)); }
+// Espacios (entre divisiones) donde se pueden poner cajones: x0, x1 y hasta dónde llega el piso y el techo.
+function espaciosDiseno(d) {
+  const A = +d.ancho, Hh = +d.alto, nn = t => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const vs = (d.el || []).filter(x => !x.tubo && x.orient === 'V' && +x.largo >= Hh * 0.6).map(x => ({ x0: +x.x, x1: +x.x + +x.esp })).sort((a, b) => a.x0 - b.x0);
+  const cortes = []; let cur = 0;
+  vs.forEach(v => { if (v.x0 - cur > 1) cortes.push({ x0: r(cur), x1: r(v.x0) }); cur = Math.max(cur, v.x1); });
+  if (A - cur > 1) cortes.push({ x0: r(cur), x1: r(A) });
+  let yTop = 0, yBot = Hh;
+  (d.el || []).filter(x => !x.tubo && x.orient !== 'V').forEach(x => {
+    const n = nn(x.nombre);
+    if (/piso|inferior|base/.test(n) && +x.y + +x.esp >= Hh - 5) yBot = Math.min(yBot, +x.y);
+    if (/techo|superior|tapa/.test(n) && +x.y <= 5) yTop = Math.max(yTop, +x.y + +x.esp);
+  });
+  return cortes.map(c => Object.assign(c, { yTop: r(yTop), yBot: r(yBot) }));
+}
+// Revisa puertas y cajones. Devuelve [{nivel:'error'|'aviso', texto}]
+function revisarPuertasCajones(d) {
+  const out = [], E = 0.05, A = +d.ancho, Hh = +d.alto, P = +d.prof, e = +d.esp || 2, holg = holguraDe(d);
+  const pu = d.puertas || [], ca = d.cajones || [];
+  if (!pu.length && !ca.length) return out;
+  const pl = d.el && d.el.length ? calcularPlano(d) : { el: [] };
+  const ov = (a, b) => ({ ox: Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), oy: Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) });
+  const rc = x => ({ x: +x.x, y: +x.y, w: +x.w, h: +x.h });
+  ca.forEach((c, i) => {
+    const cod = `C${i + 1}`, R = rc(c);
+    if (R.w < 20) out.push({ nivel: 'error', texto: `Cajón ${cod}: la abertura mide ${fN(R.w)} cm de ancho; con correderas de ${fN(holg)} cm por lado queda una caja de ${fN(R.w - 2 * holg)} cm. Hacelo más ancho (mínimo 20 cm).` });
+    if (R.h < 8) out.push({ nivel: 'error', texto: `Cajón ${cod}: la abertura mide solo ${fN(R.h)} cm de alto; necesita al menos 8 cm.` });
+    if (+c.prof > P - e - 1 + E) out.push({ nivel: 'error', texto: `Cajón ${cod}: la corredera de ${fN(+c.prof)} cm es más larga que el fondo útil del mueble (${fN(P - e - 1)} cm: fondo menos el frente y 1 cm de aire atrás). Usá una corredera más corta.` });
+    if (+c.prof < 10) out.push({ nivel: 'aviso', texto: `Cajón ${cod}: la corredera de ${fN(+c.prof)} cm es muy corta.` });
+    if (R.x < -E || R.y < -E || R.x + R.w > A + E || R.y + R.h > Hh + E) out.push({ nivel: 'error', texto: `Cajón ${cod} se sale del mueble.` });
+    pl.el.forEach(x => {
+      const o = ov(R, { x: x.x, y: x.y, w: x.x2 - x.x, h: x.y2 - x.y });
+      if (o.ox > E && o.oy > E) out.push({ nivel: 'error', texto: `Cajón ${cod} choca con la pieza ${x.n}. ${x.nombre} (se montan ${fN(o.ox)} × ${fN(o.oy)} cm). El cajón tiene que ir en un espacio libre, entre dos tablas.` });
+    });
+    ca.forEach((c2, j) => {
+      if (j <= i) return;
+      const o = ov(R, rc(c2));
+      if (o.ox > E && o.oy > E) out.push({ nivel: 'error', texto: `Los cajones ${cod} y C${j + 1} se montan ${fN(o.ox)} × ${fN(o.oy)} cm.` });
+    });
+    if (R.w >= 20 && geomCajon(c, e, holg).anchoCaja - 2 * e < 5) out.push({ nivel: 'aviso', texto: `Cajón ${cod}: queda muy angosto por dentro.` });
+  });
+  pu.forEach((p, i) => {
+    const cod = `P${i + 1}`, R = rc(p);
+    if (R.x < -0.5 || R.y < -0.5 || R.x + R.w > A + 0.5 || R.y + R.h > Hh + 0.5) out.push({ nivel: 'aviso', texto: `Puerta ${cod} se sale del frente del mueble (${fN(A)} × ${fN(Hh)} cm).` });
+    if (R.w > 60) out.push({ nivel: 'aviso', texto: `Puerta ${cod}: mide ${fN(R.w)} cm de ancho. Las puertas de más de 60 cm tienden a pandearse; conviene dividirlas en dos.` });
+    pu.forEach((p2, j) => {
+      if (j <= i) return;
+      const o = ov(R, rc(p2));
+      if (o.ox > E && o.oy > E) out.push({ nivel: 'error', texto: `Las puertas ${cod} y P${j + 1} se montan ${fN(o.ox)} × ${fN(o.oy)} cm.` });
+    });
+    const tapados = [];
+    ca.forEach((c, j) => { const o = ov(R, rc(c)); if (o.ox > E && o.oy > E) tapados.push('C' + (j + 1)); });
+    if (tapados.length) out.push({ nivel: 'aviso', texto: `La puerta ${cod} tapa ${tapados.length > 1 ? 'los cajones' : 'el cajón'} ${tapados.join(', ')}: para abrir ${tapados.length > 1 ? 'los cajones' : 'el cajón'} primero hay que abrir la puerta.` });
+  });
+  return out;
+}
+
 /* ====== VISTA 3D (modelo y mallas; el visor WebGL está más abajo, dentro de la interfaz) ====== */
 // Convierte el diseño de frente en cajas 3D. Ejes: X = izquierda→derecha, Y = hacia arriba (0 = piso), Z = hacia el frente (0 = atrás).
 // Cada pieza ocupa desde z = 0 (atrás) hasta z = su fondo (prof). El tubo para ropa es un cilindro centrado en el fondo del mueble.
-function modelo3D(d) {
-  const A = +d.ancho || 0, Hh = +d.alto || 0, P = +d.prof || 0;
-  const cajas = [], tubos = [];
+function modelo3D(d, ab) {
+  ab = ab || {};
+  const A = +d.ancho || 0, Hh = +d.alto || 0, P = +d.prof || 0, esp0 = +d.esp || 2;
+  const cajas = [], tubos = [], puertas = [], cajones = [];
   (d.el || []).forEach(e => {
     const x0 = +e.x, esp = +e.esp, largo = +e.largo;
     if (e.tubo) {
@@ -1129,11 +1262,40 @@ function modelo3D(d) {
     const w = horiz ? largo : esp, h = horiz ? esp : largo, prof = +e.prof > 0 ? +e.prof : P;
     cajas.push({ id: e.id, nombre: e.nombre, x0, x1: x0 + w, y0: Hh - (+e.y + h), y1: Hh - +e.y, z0: 0, z1: prof });
   });
+  // puertas: delante del mueble (z de P a P + espesor); el tirador queda en el borde contrario a la bisagra
+  (d.puertas || []).forEach((p, i) => {
+    const x0 = +p.x, x1 = +p.x + +p.w, y0 = Hh - (+p.y + +p.h), y1 = Hh - +p.y, e = +p.esp > 0 ? +p.esp : esp0, izq = p.bisagra !== 'der';
+    const ty = Math.min(y1 - 10, Math.max(y0 + 10, Hh * 0.55)), tx = izq ? x1 - 4 : x0 + 2;
+    puertas.push({ i, nombre: 'Puerta', x0, x1, y0, y1, z0: P, z1: P + e, izq, px: izq ? x0 : x1,
+      tirador: { x0: tx, x1: tx + 2, y0: Math.max(y0 + 1, ty - 7), y1: Math.min(y1 - 1, ty + 7), z0: P + e, z1: P + e + 1.5 } });
+  });
+  // cajones: frente a ras del frente del mueble, caja hacia atrás sobre las correderas
+  const holg = holguraDe(d);
+  (d.cajones || []).forEach((c, i) => {
+    const g = geomCajon(c, esp0, holg), e = esp0, W = +c.w, prof = +c.prof;
+    const xc = +c.x + W / 2, xa = xc - g.anchoCaja / 2, xb = xc + g.anchoCaja / 2;
+    const yAb = Hh - (+c.y + +c.h), yb = yAb + LEVANTA_CAJA, zf0 = P - e, zb1 = P - e, zb0 = zb1 - prof;
+    const bx = (nombre, x0, x1, y0, y1, z0, z1) => ({ nombre, x0, x1, y0, y1, z0, z1 });
+    const yfr = yAb + DESCUENTO_FRENTE / 2;
+    const cy = yfr + g.hFrente / 2;
+    cajones.push({ i, prof, dz: 0, partes: [
+      bx('Cajón frente', +c.x + DESCUENTO_FRENTE / 2, +c.x + W - DESCUENTO_FRENTE / 2, yfr, yfr + g.hFrente, zf0, P),
+      bx('Cajón lado', xa, xa + e, yb, yb + g.hCaja, zb0, zb1),
+      bx('Cajón lado', xb - e, xb, yb, yb + g.hCaja, zb0, zb1),
+      bx('Cajón trasera', xa + e, xb - e, yb, yb + g.hCaja, zb0, zb0 + e),
+      bx('Cajón fondo', xa + e, xb - e, yb, yb + e, zb0 + e, zb1),
+    ], tirador: bx('Tirador', xc - Math.min(6, W / 4), xc + Math.min(6, W / 4), cy - 0.5, cy + 0.5, P, P + 1.5) });
+  });
   const xs = [0, A], ys = [0, Hh], zs = [0, P];
   cajas.forEach(c => { xs.push(c.x0, c.x1); ys.push(c.y0, c.y1); zs.push(c.z0, c.z1); });
   tubos.forEach(t => { xs.push(t.x0, t.x1); ys.push(t.cy - t.r, t.cy + t.r); zs.push(t.cz - t.r, t.cz + t.r); });
+  puertas.forEach(p => { xs.push(p.x0, p.x1); ys.push(p.y0, p.y1); zs.push(p.z0, p.z1 + 1.5); });
+  cajones.forEach(c => c.partes.forEach(q => { xs.push(q.x0, q.x1); ys.push(q.y0, q.y1); zs.push(q.z0, q.z1); }));
+  const pT = ab.p || 0, cT = ab.c || 0;
+  if (puertas.length && pT > 0) zs.push(P + pT * Math.max(...puertas.map(p => p.x1 - p.x0)));
+  if (cajones.length && cT > 0) zs.push(P + cT * 0.65 * Math.max(...cajones.map(c => c.prof)));
   const b = { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys), z0: Math.min(...zs), z1: Math.max(...zs) };
-  return { A, Hh, P, cajas, tubos, b };
+  return { A, Hh, P, cajas, tubos, puertas, cajones, pT, cT, b };
 }
 function rgbHex(h) {
   const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(String(h || ''));
@@ -1157,18 +1319,34 @@ function mallas3D(m, selId, colorFn, opts) {
     for (let z = gz0; z <= gz1; z += 10) linea([gx0, 0, z], [gx1, 0, z], z % 50 === 0 ? [0.72, 0.65, 0.55] : [0.85, 0.79, 0.7]);
   }
   const fc = colorFn ? colorFn : () => '#d9b585';
-  m.cajas.forEach(c => {
-    const col = rgbHex(fc(c.nombre)), sel = c.id === selId, ec = sel ? rojo : tinta;
+  const idf = q => q;
+  const caja = (c, col, ec, T, Tn) => {
+    T = T || idf; Tn = Tn || idf;
     const { x0, x1, y0, y1, z0, z1 } = c;
-    const f = (n, p) => quad(tri, p, n, col);
+    const f = (n, p) => quad(tri, p.map(T), Tn(n), col);
     f([0, 0, 1], [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]]);
     f([0, 0, -1], [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]]);
     f([1, 0, 0], [[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]]);
     f([-1, 0, 0], [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]]);
     f([0, 1, 0], [[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]]);
     f([0, -1, 0], [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]]);
-    const P = [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]];
+    const P = [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]].map(T);
     [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]].forEach(([a, b]) => linea(P[a], P[b], ec));
+  };
+  m.cajas.forEach(c => caja(c, rgbHex(fc(c.nombre)), c.id === selId ? rojo : tinta));
+  // cajones (se deslizan hacia el frente) y puertas (giran sobre su bisagra)
+  const gris = [0.25, 0.25, 0.27];
+  (m.cajones || []).forEach(c => {
+    const dz = (m.cT || 0) * 0.65 * c.prof, T = q => [q[0], q[1], q[2] + dz];
+    c.partes.forEach(q => caja(q, rgbHex(fc(q.nombre)), tinta, T));
+    caja(c.tirador, gris, tinta, T);
+  });
+  (m.puertas || []).forEach(p => {
+    const phi = (p.izq ? -1 : 1) * (100 * Math.PI / 180) * (m.pT || 0), cs = Math.cos(phi), sn = Math.sin(phi), px = p.px, pz = p.z0;
+    const T = q => [px + (q[0] - px) * cs + (q[2] - pz) * sn, q[1], pz - (q[0] - px) * sn + (q[2] - pz) * cs];
+    const Tn = n => [n[0] * cs + n[2] * sn, n[1], -n[0] * sn + n[2] * cs];
+    caja(p, rgbHex(fc('Puerta')), tinta, T, Tn);
+    caja(p.tirador, gris, tinta, T, Tn);
   });
   const NS = 20;
   m.tubos.forEach(t => {
@@ -1206,12 +1384,12 @@ const VISTAS_3D = { iso: [35, 22], frente: [0, 0], lado: [90, 0], atras: [180, 0
 // (no usa inteligencia artificial ni internet) y arma el diseño de frente con las mismas convenciones del diseñador.
 const PAL_NUM = { un: 1, una: 1, uno: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, once: 11, doce: 12 };
 const IDEA_TIPOS = [
-  { id: 'mesa_noche', re: /mesa\s*(de\s*)?noche|mesita|velador|nochero/, nombre: 'Mesa de noche', A: 45, H: 55, P: 40, rep: 1 },
+  { id: 'mesa_noche', re: /mesa\s*(de\s*)?noche|mesita|velador|nochero/, nombre: 'Mesa de noche', A: 45, H: 55, P: 40, rep: 1, cajones: 1 },
   { id: 'zapatera', re: /zapater/, nombre: 'Zapatera', A: 80, H: 110, P: 30, rep: 5 },
   { id: 'perchero', re: /perchero/, nombre: 'Perchero', A: 100, H: 180, P: 40, tubo: 1, rep: 1 },
   { id: 'closet', re: /closet|armario|ropero|guardarropa|placard/, nombre: 'Closet', A: 120, H: 200, P: 55, div: 1, tubo: 1, tuboLado: 'izq', rep: 4, repLado: 'der' },
   { id: 'librero', re: /librero|biblioteca|libreria|estanteria|estante/, nombre: 'Librero', A: 80, H: 180, P: 30, rep: 4 },
-  { id: 'comoda', re: /comoda|cajonera/, nombre: 'Cómoda', A: 100, H: 80, P: 45, rep: 1 },
+  { id: 'comoda', re: /comoda|cajonera/, nombre: 'Cómoda', A: 100, H: 80, P: 45, rep: 0, cajones: 3 },
   { id: 'tv', re: /\btv\b|television|televisor|\brack\b/, nombre: 'Mueble de TV', A: 150, H: 50, P: 40, div: 2, rep: 1 },
   { id: 'gabinete', re: /gabinete|alacena|aparador/, nombre: 'Gabinete', A: 80, H: 90, P: 40, rep: 1, puertas: 2 },
   { id: 'escritorio', re: /escritorio|mesa de trabajo/, nombre: 'Escritorio', A: 120, H: 75, P: 60, escritorio: true },
@@ -1224,6 +1402,8 @@ const IDEA_EJEMPLOS = [
   'Mueble de TV de 150 x 50 x 40 con 2 divisiones y 1 repisa',
   'Escritorio de 140 de largo, 75 de alto y 60 de fondo',
   'Zapatera con 5 repisas',
+  'Cómoda de 100 de ancho, 80 de alto y 45 de fondo con 3 cajones',
+  'Closet de 120 de ancho, 200 de alto y 55 de fondo con 2 puertas, tubo para ropa a la izquierda y 3 cajones a la derecha',
 ];
 
 function interpretarIdea(texto, defs) {
@@ -1276,11 +1456,11 @@ function interpretarIdea(texto, defs) {
   let divs = buscar('divisi(?:on|ones)|divisor(?:es)?|particion(?:es)?|parantes?|separador(?:es)?', '', 2);
   let tubos = buscar('tubos?|barras? para ropa|barras? colgadoras?|colgador(?:es)?|barra', '', 2);
   let puertasE = buscar('puertas?', '', 2);
+  let cajonesE = buscar('cajon(?:es)?|gavetas?|gaveteros?', '', 3);
   const mEsp = new RegExp(`\\b${NUM}\\s+(?:partes|espacios|secciones|compartimientos?|compartimentos?|columnas|cuerpos|modulos)\\b`).exec(t);
-  let div = divs.reduce((a, d0) => a + d0.n, 0), mencionado = reps.length + divs.length + tubos.length + puertasE.length > 0;
+  let div = divs.reduce((a, d0) => a + d0.n, 0), mencionado = reps.length + divs.length + tubos.length + puertasE.length + cajonesE.length > 0;
   if (mEsp && cant(mEsp[1]) >= 2) { div = cant(mEsp[1]) - 1; mencionado = true; }
-  const cajones = /cajon(es)?/.test(t), otros = /respaldo|espejo|ruedas|luz led/.test(t);
-  if (cajones) avisos.push('Los cajones no se dibujan: agregalos como “piezas adicionales” (frente, lados y fondo de cada cajón).');
+  const otros = /respaldo|espejo|ruedas|luz led/.test(t);
   if (otros) avisos.push('Los respaldos, espejos y otros accesorios no se dibujan.');
 
   if (!tipo && !mencionado && dim.A === undefined && dim.H === undefined && dim.P === undefined) {
@@ -1300,11 +1480,13 @@ function interpretarIdea(texto, defs) {
 
   if (mencionado || !tipo) {
     sp.div = div; sp.reps = reps.filter(x => x.n > 0); sp.tubos = tubos.filter(x => x.n > 0); sp.puertas = puertasE.reduce((a, x) => a + x.n, 0);
+    sp.cajones = cajonesE.filter(x => x.n > 0);
   } else { // solo dijo qué mueble es: se usan los elementos típicos
     sp.div = base.div || 0; sp.reps = base.rep ? [{ n: base.rep, lado: base.repLado }] : []; sp.tubos = base.tubo ? [{ n: base.tubo, lado: base.tuboLado }] : []; sp.puertas = base.puertas || 0;
-    if (sp.div || sp.reps.length || sp.tubos.length || sp.puertas) supuestos.push(`No dijiste qué lleva: usé lo típico de ${base.nombre.toLowerCase()} (${[sp.div ? sp.div + ' división' : '', sp.tubos.length ? 'tubo para ropa' : '', sp.reps.length ? sp.reps[0].n + ' repisa(s)' : '', sp.puertas ? sp.puertas + ' puertas' : ''].filter(Boolean).join(', ')}).`);
+    sp.cajones = base.cajones ? [{ n: base.cajones, lado: undefined }] : [];
+    if (sp.div || sp.reps.length || sp.tubos.length || sp.puertas || sp.cajones.length) supuestos.push(`No dijiste qué lleva: usé lo típico de ${base.nombre.toLowerCase()} (${[sp.div ? sp.div + ' división' : '', sp.tubos.length ? 'tubo para ropa' : '', sp.reps.length ? sp.reps[0].n + ' repisa(s)' : '', sp.puertas ? sp.puertas + ' puertas' : '', sp.cajones.length ? sp.cajones[0].n + ' cajón(es)' : ''].filter(Boolean).join(', ')}).`);
   }
-  if (sp.div === 0 && !sp.escritorio && [...sp.reps, ...sp.tubos].some(x => x.lado === 'izq' || x.lado === 'der')) {
+  if (sp.div === 0 && !sp.escritorio && [...sp.reps, ...sp.tubos, ...sp.cajones].some(x => x.lado === 'izq' || x.lado === 'der')) {
     sp.div = 1; supuestos.push('Hablaste del lado izquierdo y del derecho: agregué 1 división en el centro.');
   }
   const maxDiv = Math.max(0, Math.floor((sp.A - 2 * sp.e) / (20 + sp.e)) - 1);
@@ -1314,7 +1496,7 @@ function interpretarIdea(texto, defs) {
 
 // A partir de la especificación arma el diseño de frente ({ancho, alto, prof, esp, el[]}) y las piezas adicionales (puertas).
 function construirIdea(sp) {
-  const e = sp.e, A = sp.A, H = sp.H, P = sp.P, avisos = [], resumen = [];
+  const e = sp.e, A = sp.A, H = sp.H, P = sp.P, avisos = [], resumen = [], supuestos0 = [];
   const id = () => Date.now() + Math.random();
   const el = [];
   const pieza = (tipo, nombre, orient, largo, x, y, extra) => el.push(Object.assign({ id: id(), tipo, nombre, orient, largo: r(largo), esp: e, prof: P, x: r(x), y: r(y) }, extra || {}));
@@ -1356,11 +1538,39 @@ function construirIdea(sp) {
     }
   });
 
-  // ---- repisas ----
+  // ---- cajones (se apilan desde el piso; encima quedan las repisas) ----
   const bajoPiso = sp.escritorio ? H : H - e;
-  comp.forEach(c => { c.nRep = 0; });
+  const cajones = [];
+  comp.forEach(c => { c.nRep = 0; c.nCaj = 0; });
   sp.reps.forEach(rp => { lista(rp.lado).forEach(j => { comp[j].nRep += rp.n; }); });
+  if (sp.cajones && sp.cajones.length && sp.escritorio) avisos.push('En un escritorio no se dibujan cajones.');
+  else if (sp.cajones && sp.cajones.length) {
+    sp.cajones.forEach(cj => {
+      let js;
+      if (cj.lado === 'izq' || cj.lado === 'der' || cj.lado === 'cada') js = lista(cj.lado);
+      else if (k === 1) js = [0];
+      else { js = [k - 1]; supuestos0.push(`No dijiste en qué espacio van los cajones: los puse en ${nombreEsp(k - 1)}. Podés decir “a la izquierda” o “en cada espacio”.`); }
+      js.forEach(j => { comp[j].nCaj += cj.n; });
+    });
+  }
+  const profC = profCorredera(P, e);
   comp.forEach((c, j) => {
+    if (!c.nCaj) return;
+    const libre = bajoPiso - e;
+    let n = c.nCaj;
+    if (c.w < 20) { avisos.push(`${nombreEsp(j)[0].toUpperCase() + nombreEsp(j).slice(1)} mide ${fN(c.w)} cm de ancho: es muy angosto para cajones con correderas (mínimo 20 cm). No puse cajones ahí.`); c.nCaj = 0; return; }
+    const maxN = Math.max(1, Math.floor(libre / 8));
+    if (n > maxN) { avisos.push(`En ${nombreEsp(j)} caben como máximo ${maxN} cajones de 8 cm de alto o más: puse ${maxN}.`); n = maxN; }
+    let hC = r(c.nRep > 0 ? Math.min(20, libre * 0.6 / n) : libre / n);
+    if (hC > 30) hC = 25; // cajones muy altos no son prácticos: quedan 25 cm y encima va el resto
+    c.nCaj = n; c.cajTop = r(bajoPiso - n * hC);
+    for (let q = 0; q < n; q++) cajones.push({ x: r(c.x0), y: r(bajoPiso - (n - q) * hC), w: r(c.w), h: hC, prof: profC });
+    resumen.push(`${n > 1 ? n + ' cajones' : '1 cajón'}${en(j)}: abertura de ${fN(c.w)} × ${fN(hC)} cm cada uno, correderas de ${fN(profC)} cm`);
+  });
+
+  // ---- repisas ----
+  comp.forEach((c, j) => {
+    const bajoPiso = c.cajTop !== undefined ? c.cajTop : (sp.escritorio ? H : H - e);
     const colgar = !!c.tubo;
     let top = sp.escritorio ? e : e;
     if (colgar) top = (H - 2 * e) >= 150 ? e + 105 : e + 20;
@@ -1380,13 +1590,16 @@ function construirIdea(sp) {
     if (m) resumen.push(`${m} repisa${m > 1 ? 's' : ''}${en(j)}, ${m === 1 ? 'centrada' : `separadas ${fN(gap)} cm entre sí`}`);
   });
 
-  // ---- puertas (piezas adicionales) ----
+  // ---- puertas (por delante, con bisagras en los extremos) ----
   const piezas = [];
+  let puertas = [];
   if (sp.puertas > 0 && !sp.escritorio) {
-    piezas.push({ nombre: 'Puerta', largo: r(H), ancho: r(A / sp.puertas - 0.4), espesor: e, cant: sp.puertas });
-    resumen.push(`${sp.puertas} puerta${sp.puertas > 1 ? 's' : ''} de ${fN(H)} × ${fN(A / sp.puertas - 0.4)} cm: se agregan como “piezas adicionales” (no se ven en el dibujo)`);
+    const n = Math.min(sp.puertas, 6);
+    if (sp.puertas > n) avisos.push(`Puse ${n} puertas como máximo.`);
+    puertas = puertasPorDelante(A, H, n, e);
+    resumen.push(`${n} puerta${n > 1 ? 's' : ''} por delante de ${fN(puertas[0].w)} × ${fN(puertas[0].h)} cm, con bisagras ${n > 1 ? 'en los extremos' : 'a la izquierda'}`);
   } else if (sp.puertas > 0) avisos.push('En un escritorio no se agregan puertas.');
-  return { diseno: { ancho: A, alto: H, prof: P, esp: e, el }, piezas, resumen, avisos };
+  return { diseno: { ancho: A, alto: H, prof: P, esp: e, el, puertas, cajones, holgura: HOLG_DEF }, piezas, resumen, avisos, supuestos: supuestos0 };
 }
 
 /* ====== INTERFAZ ====== */
@@ -1410,7 +1623,7 @@ if (typeof document !== 'undefined') {
       diseno: nuevoDiseno(),
     };
   }
-  function nuevoDiseno() { return { ancho: 80, alto: 180, prof: 30, esp: 2, el: [] }; }
+  function nuevoDiseno() { return { ancho: 80, alto: 180, prof: 30, esp: 2, el: [], puertas: [], cajones: [], holgura: HOLG_DEF }; }
   function migrar(s) {
     if (!Array.isArray(s.muebles) || !s.muebles.length) {
       s.muebles = [{ nombre: 'Mueble 1', diseno: s.diseno || nuevoDiseno(), piezas: s.piezas || [] }];
@@ -1420,6 +1633,9 @@ if (typeof document !== 'undefined') {
       if (!m.nombre) m.nombre = 'Mueble ' + (i + 1);
       if (!m.diseno) m.diseno = nuevoDiseno();
       if (!m.diseno.el) m.diseno.el = [];
+      if (!Array.isArray(m.diseno.puertas)) m.diseno.puertas = [];
+      if (!Array.isArray(m.diseno.cajones)) m.diseno.cajones = [];
+      if (!(m.diseno.holgura >= 0)) m.diseno.holgura = HOLG_DEF;
       if (!m.diseno.prof) m.diseno.prof = 30;
       if (!m.diseno.esp) m.diseno.esp = 2;
       if (!Array.isArray(m.piezas)) m.piezas = [];
@@ -1607,7 +1823,7 @@ if (typeof document !== 'undefined') {
       ${plan.grupos.map(g => `<div class="kpi"><b>${g.n}</b><span>${esc(g.stock.nombre)}<br>${g.stock.largo}×${g.stock.ancho}×${g.stock.espesor} cm · desperdicio ${Math.round(g.desperdicio * 100)}%</span></div>`).join('')}
       ${hayPrecio ? `<div class="kpi"><b>${fmt(plan.costoTotal)}</b><span>costo estimado</span></div>` : ''}
     </div>`;
-    const malos = incluidos().filter(i => estado.muebles[i].diseno.el.length && revisarDiseno(estado.muebles[i].diseno).problemas.some(p => p.nivel === 'error')).map(i => estado.muebles[i].nombre);
+    const malos = incluidos().filter(i => estado.muebles[i].diseno.el.length && (revisarDiseno(estado.muebles[i].diseno).problemas.some(p => p.nivel === 'error') || revisarPuertasCajones(estado.muebles[i].diseno).some(p => p.nivel === 'error'))).map(i => estado.muebles[i].nombre);
     $('rev-aviso').innerHTML = malos.length ? `<div class="aviso">⚠ Las piezas de ${malos.map(esc).join(', ')} tienen medidas que no calzan entre sí. Revisalas en “✅ Revisar medidas” antes de cortar.</div>` : '';
     const noInc = estado.muebles.filter(m => m.incluir === false).map(m => m.nombre);
     $('incluidos-res').innerHTML = estado.muebles.length > 1
@@ -1626,13 +1842,15 @@ if (typeof document !== 'undefined') {
       }));
       return `<div class="grupo"><b>Espesor ${g.espesor} cm — ${esc(g.stock.nombre)}</b>
       <table class="cortes"><thead><tr><th>Pieza</th>${multi ? '<th>Mueble</th>' : ''}<th title="Número de la pieza en el Plano de armado"># pieza</th><th>Largo</th><th>Ancho</th><th>Cant.</th><th>En tabla #</th></tr></thead><tbody>
-      ${[...filas.values()].map(f => `<tr><td><i class="sw" style="background:${colorDe(f.nombre)}"></i>${esc(f.nombre)}</td>${multi ? `<td>${esc(nomM(f.m))}</td>` : ''}<td><b>${f.nums.length ? [...f.nums].sort((a, b) => a - b).join(', ') : '—'}</b></td><td>${num(f.w)}</td><td>${num(f.h)}</td><td>${f.cant}</td><td>${[...f.tablas].sort((a, b) => a[0] - b[0]).map(([tn, v]) => tn + (v.rot ? (v.rot === v.n ? ' ↻' : ` (${v.rot} ↻)`) : '')).join(', ')}</td></tr>`).join('')}
+      ${[...filas.values()].map(f => `<tr><td><i class="sw" style="background:${colorDe(f.nombre)}"></i>${esc(f.nombre)}</td>${multi ? `<td>${esc(nomM(f.m))}</td>` : ''}<td><b>${f.nums.length ? ordNums(f.nums).map(etq).join(', ') : '—'}</b></td><td>${num(f.w)}</td><td>${num(f.h)}</td><td>${f.cant}</td><td>${[...f.tablas].sort((a, b) => a[0] - b[0]).map(([tn, v]) => tn + (v.rot ? (v.rot === v.n ? ' ↻' : ` (${v.rot} ↻)`) : '')).join(', ')}</td></tr>`).join('')}
       </tbody></table>
       ${[...filas.values()].some(f => f.giradas) ? '<p class="hint">↻ = esa pieza va <b>girada</b> en la tabla (su largo queda a lo ancho de la tabla). La medida sigue siendo <b>largo × ancho</b>, como la escribiste.</p>' : ''}</div>`;
     }).join('');
 
     const mats = todosLosMateriales();
     if (mats.length) $('lista-cortes').innerHTML += `<div class="grupo"><b>Otros materiales (no se cortan de tabla)</b><ul>${mats.map(m => `<li>${m.cant} × ${esc(m.nombre)}${multi ? ' (' + esc(m.mueble) + ')' : ''}: ${num(m.largo)} cm de largo, Ø ${num(m.diametro)} cm</li>`).join('')}</ul></div>`;
+    const hers = incluidos().flatMap(i => herrajesPuertasCajones(estado.muebles[i].diseno).map(h => Object.assign({}, h, { mueble: estado.muebles[i].nombre })));
+    if (hers.length) $('lista-cortes').innerHTML += `<div class="grupo"><b>Herrajes (se compran aparte)</b><ul>${hers.map(h => `<li>${h.cant} × ${esc(h.nombre)}${multi ? ' (' + esc(h.mueble) + ')' : ''} <span class="hint">${esc(h.detalle)}</span></li>`).join('')}</ul></div>`;
     const nombresRes = [];
     plan.grupos.forEach(g => g.tablas.forEach(t => t.piezas.forEach(p => nombresRes.push(p.nombre))));
     $('leyenda-res').innerHTML = leyendaHTML(nombresRes);
@@ -1652,9 +1870,9 @@ if (typeof document !== 'undefined') {
     $('esquemas').innerHTML = plan.grupos.map(g => g.tablas.map((t, ti) => {
       const W = g.stock.largo, H = g.stock.ancho, sc = 800 / W, fs = Math.max(Math.min(H * sc * 0.28, 14), 7);
       const rects = t.piezas.map(p => {
-        const pre = [multi ? `M${p.m + 1}` : '', p.n !== undefined ? `#${p.n}` : ''].filter(Boolean).join(' '), dim = `${num(p.lw)}×${num(p.lh)}${p.rot ? ' ↻' : ''}`;
+        const pre = [multi ? `M${p.m + 1}` : '', p.n !== undefined ? etq(p.n) : ''].filter(Boolean).join(' '), dim = `${num(p.lw)}×${num(p.lh)}${p.rot ? ' ↻' : ''}`;
         const corto = String(p.nombre).split(/[ /(]/)[0], ancho = p.w * sc * 0.96, cw = fs * 0.64;
-        const opciones = [[pre, p.nombre, dim], [pre, corto, dim], [pre, dim], [pre], [p.n !== undefined ? `#${p.n}` : '']].map(a => a.filter(Boolean).join(' '));
+        const opciones = [[pre, p.nombre, dim], [pre, corto, dim], [pre, dim], [pre], [p.n !== undefined ? etq(p.n) : '']].map(a => a.filter(Boolean).join(' '));
         const txt = opciones.find(o => o && o.length * cw <= ancho) || '';
         const rotulo = esc(txt);
         return `<g><rect x="${p.x * sc}" y="${p.y * sc}" width="${p.w * sc}" height="${p.h * sc}" fill="${colorDe(p.nombre)}" stroke="#333" stroke-width="1"/>
@@ -1728,7 +1946,7 @@ if (typeof document !== 'undefined') {
   /* ---- Diseñador ---- */
   const NS = 'http://www.w3.org/2000/svg';
   let selId = null, arrastre = null;
-  function dis() { if (!estado.diseno) estado.diseno = { ancho: 80, alto: 180, prof: 30, esp: 2, el: [] }; if (!estado.diseno.prof) estado.diseno.prof = 30; if (!estado.diseno.esp) estado.diseno.esp = 2; return estado.diseno; }
+  function dis() { if (!estado.diseno) estado.diseno = nuevoDiseno(); if (!estado.diseno.puertas) estado.diseno.puertas = []; if (!estado.diseno.cajones) estado.diseno.cajones = []; if (!(estado.diseno.holgura >= 0)) estado.diseno.holgura = HOLG_DEF; if (!estado.diseno.prof) estado.diseno.prof = 30; if (!estado.diseno.esp) estado.diseno.esp = 2; return estado.diseno; }
   function rectDe(e) { return e.orient === 'V' ? { w: e.esp, h: e.largo } : { w: e.largo, h: e.esp }; }
 
   function pintarCanvas() {
@@ -1755,6 +1973,21 @@ if (typeof document !== 'undefined') {
           : `<text x="${cx}" y="${cy}" ${attrs}>${esc(txt)}</text>`;
       }
     });
+    if ($('pc-ver') && $('pc-ver').checked) {
+      (d.cajones || []).forEach((c, i) => {
+        const hy = +c.y + +c.h / 2;
+        g += `<g pointer-events="none"><rect x="${c.x + 0.2}" y="${c.y + 0.2}" width="${Math.max(0, c.w - 0.4)}" height="${Math.max(0, c.h - 0.4)}" fill="#7fd1a8" fill-opacity=".5" stroke="#2a7d57" stroke-width=".35"/>
+          <line x1="${c.x + c.w / 2 - Math.min(6, c.w / 4)}" y1="${hy}" x2="${c.x + c.w / 2 + Math.min(6, c.w / 4)}" y2="${hy}" stroke="#1d5c40" stroke-width="${fs * 0.18}" stroke-linecap="round"/>
+          <text x="${c.x + c.w / 2}" y="${Math.min(+c.y + +c.h - 1, hy + fs * 1.1)}" font-size="${fs * 0.7}" text-anchor="middle" fill="#1d5c40" stroke="#fff" stroke-width="${fs * 0.15}" paint-order="stroke">C${i + 1}</text></g>`;
+      });
+      (d.puertas || []).forEach((p, i) => {
+        const hx = p.bisagra === 'der' ? +p.x + +p.w : +p.x, tx = p.bisagra === 'der' ? +p.x + 3 : +p.x + +p.w - 3;
+        g += `<g pointer-events="none"><rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" fill="#e8c07d" fill-opacity=".28" stroke="#a87b1a" stroke-width=".4" stroke-dasharray="1.5 1"/>
+          <line x1="${hx}" y1="${+p.y + 2}" x2="${hx}" y2="${+p.y + +p.h - 2}" stroke="#a87b1a" stroke-width="${fs * 0.3}"/>
+          <line x1="${tx}" y1="${+p.y + +p.h / 2 - 6}" x2="${tx}" y2="${+p.y + +p.h / 2 + 6}" stroke="#6b4c0c" stroke-width="${fs * 0.18}" stroke-linecap="round"/>
+          <text x="${+p.x + +p.w / 2}" y="${+p.y + fs * 1.4}" font-size="${fs * 0.7}" text-anchor="middle" fill="#6b4c0c" stroke="#fff" stroke-width="${fs * 0.15}" paint-order="stroke">P${i + 1}</text></g>`;
+      });
+    }
     const plc = calcularPlano(d);
     plc.ts.forEach(t => pasaPor(t, plc.vs, plc.A).forEach(v => {
       const rr = Math.max((t.esp + 0.2) / 2 + 0.8, 1.6);
@@ -1767,7 +2000,7 @@ if (typeof document !== 'undefined') {
   function piezasDeMueble(i) {
     sincronizar();
     const mu = estado.muebles[i];
-    return piezasDesdeDiseno(mu.diseno.el, numerosDeDiseno(mu.diseno)).concat(mu.piezas).map(p => Object.assign({}, p, { m: i }));
+    return piezasDesdeDiseno(mu.diseno.el, numerosDeDiseno(mu.diseno)).concat(piezasPuertasCajones(mu.diseno), mu.piezas).map(p => Object.assign({}, p, { m: i }));
   }
   function incluidos() { return estado.muebles.map((m, i) => i).filter(i => estado.muebles[i].incluir !== false); }
   function todasLasPiezas() { return incluidos().flatMap(i => piezasDeMueble(i)); }
@@ -1789,12 +2022,12 @@ if (typeof document !== 'undefined') {
   }
   function pintarAuto() {
     pintarLeyenda();
-    const ps = piezasDesdeDiseno(dis().el, numerosDeDiseno(dis())), mats = materialesDesdeDiseno(dis().el);
+    const ps = piezasDesdeDiseno(dis().el, numerosDeDiseno(dis())).concat(piezasPuertasCajones(dis())), mats = materialesDesdeDiseno(dis().el), her = herrajesPuertasCajones(dis());
     const total = ps.reduce((t, p) => t + p.cant, 0);
     $('piezas-auto').innerHTML = ps.length
       ? `<b>Del diseño: ${total} piezas</b><div class="table-wrap"><table class="cortes"><thead><tr><th>Pieza</th><th title="Número en el Plano de armado"># pieza</th><th>Largo</th><th>Ancho</th><th>Espesor</th><th>Cant.</th></tr></thead><tbody>${
-        ps.map(p => `<tr><td><i class="sw" style="background:${colorDe(p.nombre)}"></i>${esc(p.nombre)}</td><td><b>${p.nums && p.nums.length ? [...p.nums].sort((a, b) => a - b).join(', ') : '—'}</b></td><td>${num(p.largo)}</td><td>${num(p.ancho)}</td><td>${num(p.espesor)}</td><td><b>${p.cant}</b></td></tr>`).join('')
-      }</tbody></table></div>` + (mats.length ? `<p class="hint">Aparte (no es madera): ${mats.map(m => `${m.cant} × ${esc(m.nombre)} de ${num(m.largo)} cm`).join(', ')}</p>` : '')
+        ps.map(p => `<tr><td><i class="sw" style="background:${colorDe(p.nombre)}"></i>${esc(p.nombre)}</td><td><b>${p.nums && p.nums.length ? ordNums(p.nums).join(', ') : '—'}</b></td><td>${num(p.largo)}</td><td>${num(p.ancho)}</td><td>${num(p.espesor)}</td><td><b>${p.cant}</b></td></tr>`).join('')
+      }</tbody></table></div>` + (mats.length ? `<p class="hint">Aparte (no es madera): ${mats.map(m => `${m.cant} × ${esc(m.nombre)} de ${num(m.largo)} cm`).join(', ')}</p>` : '') + (her.length ? `<p class="hint">Herrajes que hay que comprar: ${her.map(h => `${h.cant} × ${esc(h.nombre)}`).join(', ')}</p>` : '')
       : '<p class="hint">Todavía no hay piezas: agregá techo, piso, costados, repisas, etc. en el Diseñador (arriba) y aparecerán aquí solas.</p>';
   }
   function pintarResumenDiseno() {
@@ -1807,11 +2040,25 @@ if (typeof document !== 'undefined') {
       : 'Todavía no hay tablas en el diseño.';
   }
   function pintarTablaDiseno() {
+    pintarPC();
     $('d-tabla').tBodies[0].innerHTML = dis().el.map((e, i) => `<tr${e.id === selId ? ' style="background:#fbeede"' : ''}>
       <td><input data-d="${i}" data-k="nombre" value="${esc(e.nombre)}"></td>
       <td><select data-d="${i}" data-k="orient"><option value="H"${e.orient === 'H' ? ' selected' : ''}>Horizontal</option><option value="V"${e.orient === 'V' ? ' selected' : ''}>Vertical</option></select></td>
       ${['largo', 'esp', 'prof', 'x', 'y'].map(k => `<td><input type="number" step="0.5" min="0" data-d="${i}" data-k="${k}" value="${e[k]}"></td>`).join('')}
       <td><button data-dup="${i}" title="Duplicar">⧉</button><button class="danger" data-deld="${i}" title="Eliminar esta tabla">🗑</button></td></tr>`).join('');
+  }
+  function pintarPC() {
+    const d = dis(), esps = espaciosDiseno(d), sel = $('ca-esp'), prev = sel.value;
+    sel.innerHTML = esps.length ? esps.map((c, i) => `<option value="${i}">Espacio ${i + 1} (de ${fN(c.x0)} a ${fN(c.x1)} cm · ${fN(c.x1 - c.x0)} de ancho)</option>`).join('') : '<option value="">(dibujá primero costados y piso)</option>';
+    if (prev && +prev < esps.length) sel.value = prev;
+    $('ca-holg').value = holguraDe(d);
+    $('pu-n').value = d.puertas.length ? String(Math.min(6, d.puertas.length)) : $('pu-n').value;
+    $('pu-tabla').tBodies[0].innerHTML = d.puertas.map((q, i) => `<tr><td><b>P${i + 1}</b></td>${['w', 'h', 'x', 'y'].map(k => `<td><input type="number" step="0.5" min="0" data-pu="${i}" data-k="${k}" value="${q[k]}"></td>`).join('')}<td><select data-pu="${i}" data-k="bisagra"><option value="izq"${q.bisagra !== 'der' ? ' selected' : ''}>Izquierda</option><option value="der"${q.bisagra === 'der' ? ' selected' : ''}>Derecha</option></select></td><td><button class="danger" data-pudel="${i}" title="Quitar esta puerta">🗑</button></td></tr>`).join('');
+    $('ca-tabla').tBodies[0].innerHTML = d.cajones.map((q, i) => `<tr><td><b>C${i + 1}</b></td>${['w', 'h', 'x', 'y'].map(k => `<td><input type="number" step="0.5" min="0" data-ca="${i}" data-k="${k}" value="${q[k]}"></td>`).join('')}<td><input type="number" step="5" min="10" data-ca="${i}" data-k="prof" value="${q.prof}"></td><td><button class="danger" data-cadel="${i}" title="Quitar este cajón">🗑</button></td></tr>`).join('');
+    $('pu-tabla-wrap').hidden = !d.puertas.length; $('ca-tabla-wrap').hidden = !d.cajones.length;
+    $('pc-resumen').innerHTML = (d.puertas.length || d.cajones.length)
+      ? `<b>${d.puertas.length} puerta(s) y ${d.cajones.length} cajón(es).</b> ` + herrajesPuertasCajones(d).map(h => `${h.cant} × ${esc(h.nombre)}`).join(' · ') : 'Todavía no hay puertas ni cajones.';
+    $('v3d-puertas').hidden = !d.puertas.length; $('v3d-cajones').hidden = !d.cajones.length;
   }
   function nuevoEl(tipo) {
     const d = dis(), e = d.esp, n = d.el.filter(x => x.tipo === tipo).length;
@@ -1868,7 +2115,51 @@ if (typeof document !== 'undefined') {
     if (vistaActual === 'cortes' && (ev.key === 'Delete' || ev.key === 'Backspace') && selId && !/INPUT|SELECT|TEXTAREA/.test(ev.target.tagName)) borrarSelDiseno();
   });
   $('d-limpiar').addEventListener('click', () => {
-    if (confirm('¿Borrar todo el diseño?')) { dis().el = []; selId = null; guardar(); pintarTablaDiseno(); pintarCanvas(); }
+    if (confirm('¿Borrar todo el diseño (tablas, puertas y cajones)?')) { dis().el = []; dis().puertas = []; dis().cajones = []; selId = null; guardar(); pintarTablaDiseno(); pintarCanvas(); }
+  });
+  /* ---- Puertas y cajones ---- */
+  $('pu-poner').addEventListener('click', () => {
+    const d = dis(), n = Math.max(1, Math.min(6, parseInt($('pu-n').value, 10) || 1));
+    if (d.puertas.length && !confirm('Ya hay puertas: se reemplazan por las nuevas. ¿Continuar?')) return;
+    d.puertas = puertasPorDelante(d.ancho, d.alto, n, d.esp); guardar(); pintarTablaDiseno(); pintarCanvas();
+  });
+  $('pu-quitar').addEventListener('click', () => { dis().puertas = []; guardar(); pintarTablaDiseno(); pintarCanvas(); });
+  $('ca-quitar').addEventListener('click', () => {
+    if (dis().cajones.length && !confirm('¿Quitar todos los cajones?')) return;
+    dis().cajones = []; guardar(); pintarTablaDiseno(); pintarCanvas();
+  });
+  $('ca-holg').addEventListener('input', ev => { const v = parseFloat(ev.target.value); dis().holgura = v >= 0 ? v : HOLG_DEF; guardar(); pintarCanvas(); });
+  $('ca-poner').addEventListener('click', () => {
+    const d = dis(), esps = espaciosDiseno(d), c = esps[+$('ca-esp').value];
+    if (!c) { alert('Primero dibujá los costados y el piso para que haya un espacio donde poner cajones.'); return; }
+    const n = Math.max(1, Math.min(10, parseInt($('ca-n').value, 10) || 1)), h = Math.max(8, parseFloat($('ca-h').value) || 20);
+    if (c.x1 - c.x0 < 20) { alert('Ese espacio mide menos de 20 cm de ancho: es muy angosto para cajones con correderas.'); return; }
+    let cursor = c.yBot;
+    d.cajones.forEach(q => { if (+q.x < c.x1 - 0.5 && +q.x + +q.w > c.x0 + 0.5) cursor = Math.min(cursor, +q.y); });
+    let puestos = 0;
+    for (let i = 0; i < n; i++) {
+      if (cursor - h < c.yTop - 0.05) break;
+      cursor = r(cursor - h);
+      d.cajones.push({ x: c.x0, y: cursor, w: r(c.x1 - c.x0), h, prof: profCorredera(d.prof, d.esp) }); puestos++;
+    }
+    if (puestos < n) alert(`En ese espacio solo caben ${puestos} cajón(es) de ${h} cm de alto (puse ${puestos}).`);
+    d.cajones.sort((a, b) => a.x - b.x || a.y - b.y);
+    guardar(); pintarTablaDiseno(); pintarCanvas();
+  });
+  $('pc-ver').addEventListener('change', pintarCanvas);
+  document.addEventListener('input', e => {
+    const t = e.target;
+    if (t.dataset && (t.dataset.pu !== undefined || t.dataset.ca !== undefined)) {
+      const arr = t.dataset.pu !== undefined ? dis().puertas : dis().cajones, q = arr[+(t.dataset.pu !== undefined ? t.dataset.pu : t.dataset.ca)], k = t.dataset.k;
+      if (!q) return;
+      q[k] = k === 'bisagra' ? t.value : (parseFloat(t.value) || 0);
+      guardar(); pintarCanvas();
+    }
+  });
+  document.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.pudel !== undefined) { dis().puertas.splice(+b.dataset.pudel, 1); guardar(); pintarTablaDiseno(); pintarCanvas(); }
+    if (b.dataset.cadel !== undefined) { dis().cajones.splice(+b.dataset.cadel, 1); guardar(); pintarTablaDiseno(); pintarCanvas(); }
   });
   document.addEventListener('input', e => {
     const t = e.target;
@@ -1975,11 +2266,11 @@ if (typeof document !== 'undefined') {
     $('rev-out').innerHTML = idx.map(i => {
       const mu = estado.muebles[i], d = mu.diseno;
       if (!d.el.length) return `<div class="plano-mueble"><h3>${esc(mu.nombre)}</h3><p class="hint">Este mueble no tiene piezas en el diseño. Agregalas en el Diseñador.</p></div>`;
-      const rv = revisarDiseno(d);
-      const errores = rv.problemas.filter(p => p.nivel === 'error').length;
-      const avisos = rv.problemas.length - errores;
+      const rv = revisarDiseno(d), pcp = revisarPuertasCajones(d);
+      const errores = rv.problemas.filter(p => p.nivel === 'error').length + pcp.filter(p => p.nivel === 'error').length;
+      const avisos = rv.problemas.length + pcp.length - errores;
       const hayFix = rv.problemas.some(p => p.fix);
-      const cab = !rv.problemas.length
+      const cab = !rv.problemas.length && !pcp.length
         ? `<div class="ok-box">✔ <b>Todo calza.</b> Las ${rv.pl.el.length} piezas encajan entre sí y con las medidas del mueble (${fN(rv.pl.A)} × ${fN(rv.pl.Hh)} × ${fN(rv.pl.prof)} cm).</div>`
         : `<div class="aviso${errores ? '' : ' warn'}"><b>${errores ? '⚠' : 'ℹ'} ${errores} problema(s) de medidas${avisos ? ` y ${avisos} aviso(s)` : ''}.</b> ${rv.okPiezas.length} de ${rv.pl.el.length} piezas están bien.</div>`;
       const items = rv.problemas.map(p => {
@@ -1988,6 +2279,7 @@ if (typeof document !== 'undefined') {
         return `<div class="aviso${p.nivel === 'aviso' ? ' warn' : ''}">${p.nivel === 'error' ? '⚠' : 'ℹ'} ${esc(p.texto)}
           <div class="no-print" style="margin-top:6px">${k >= 0 ? `<button class="primary" data-fixi="${k}">✔ Corregir esta pieza</button> ` : ''}${ver}</div></div>`;
       }).join('');
+      const itemsPC = pcp.map(p => `<div class="aviso${p.nivel === 'aviso' ? ' warn' : ''}">${p.nivel === 'error' ? '⚠' : 'ℹ'} ${esc(p.texto)}</div>`).join('');
       const notasHtml = rv.notas.map(n => `<div class="aviso nota">ℹ ${esc(n.texto)}
           <div class="no-print" style="margin-top:6px">${n.piezas.map(e => `<button data-rir="${e.id}" data-mi="${i}">Ver ${e.n}. ${esc(e.nombre)}</button>`).join(' ')}</div></div>`).join('');
       const oks = rv.okPiezas.length && rv.problemas.length
@@ -1996,7 +2288,7 @@ if (typeof document !== 'undefined') {
         ? `<p class="hint">Nota: las “piezas adicionales” (${mu.piezas.map(p => esc(p.nombre)).join(', ')}) no tienen posición en el diseño, así que su medida no se puede comparar con las vecinas.</p>` : '';
       return `<div class="plano-mueble"><h3>${esc(mu.nombre)}</h3>${cab}
         ${hayFix ? `<div class="no-print"><button class="primary" data-fixall="${i}">✔ Corregir todo lo que se pueda</button></div>` : ''}
-        ${items}${notasHtml}${oks}${adic}</div>`;
+        ${items}${itemsPC}${notasHtml}${oks}${adic}</div>`;
     }).join('');
   }
   $('btn-revisar').addEventListener('click', generarRevision);
@@ -2015,6 +2307,16 @@ if (typeof document !== 'undefined') {
   });
 
   /* ---- Plano de armado ---- */
+  function tablaPuertasCajones(d) {
+    if (!(d.puertas || []).length && !(d.cajones || []).length) return '';
+    const e = +d.esp || 2, holg = holguraDe(d);
+    const fp = (d.puertas || []).map((p, i) => `<tr><td><b>P${i + 1}</b></td><td><i class="sw" style="background:${colorDe('Puerta')}"></i>Puerta</td><td>${fN(p.h)} × ${fN(p.w)} × ${fN(+p.esp > 0 ? +p.esp : e)}</td><td>Por delante, a ${fN(p.x)} cm del lado izquierdo y ${fN(p.y)} cm desde arriba. Bisagras a la ${p.bisagra === 'der' ? 'derecha' : 'izquierda'} (${bisagrasDe(+p.h)} bisagras).</td></tr>`).join('');
+    const fc = (d.cajones || []).map((c, i) => {
+      const g = geomCajon(c, e, holg);
+      return `<tr><td><b>C${i + 1}</b></td><td><i class="sw" style="background:${colorDe('Cajón')}"></i>Cajón</td><td>Abertura ${fN(c.w)} × ${fN(c.h)} cm, corredera de ${fN(c.prof)} cm</td><td>A ${fN(c.x)} cm del lado izquierdo y ${fN(c.y)} cm desde arriba. Piezas: frente ${fN(g.frente.largo)}×${fN(g.frente.ancho)} · 2 lados ${fN(g.lado.largo)}×${fN(g.lado.ancho)} · trasera ${fN(g.trasera.largo)}×${fN(g.trasera.ancho)} · fondo ${fN(g.fondo.largo)}×${fN(g.fondo.ancho)} (todas de ${fN(e)} cm de espesor). Cada corredera ocupa ${fN(holg)} cm por lado: la caja mide ${fN(g.anchoCaja)} cm de ancho por fuera.</td></tr>`;
+    }).join('');
+    return `<p><b>Puertas y cajones</b> (los códigos P y C son los mismos de la lista de cortes):</p><div class="table-wrap"><table class="cortes"><thead><tr><th>#</th><th>Pieza</th><th>Medidas (largo × ancho × espesor, cm)</th><th>Dónde va</th></tr></thead><tbody>${fp}${fc}</tbody></table></div>`;
+  }
   function generarPlano() {
     const idx = indicesVista('plano-modo');
     if (!idx.length) { alert('Marcá con ✔ al menos un mueble para generar su plano.'); return; }
@@ -2039,6 +2341,7 @@ if (typeof document !== 'undefined') {
         <div class="table-wrap"><table class="cortes"><thead><tr><th>#</th><th>Pieza</th><th>Medidas (largo × fondo × espesor, cm)</th><th>Dónde va</th></tr></thead><tbody>
         ${pl.filas.map(f => `<tr><td><b>${f.n}</b></td><td><i class="sw" style="background:${colorDe(f.nombre)}"></i>${esc(f.nombre)}${f.choque ? ' <span class="malo">⚠ revisar</span>' : ''}</td><td>${esc(f.medidas)}</td><td>${esc(f.pos)}</td></tr>`).join('')}
         </tbody></table></div>
+        ${tablaPuertasCajones(d)}
         <p class="hint">Cómo usarlo: marcá en el piso o en el costado la altura indicada y apoyá la tabla de modo que su cara superior quede en esa marca. Los números del dibujo coinciden con la tabla.</p>
       </div>`;
     }).join('');
@@ -2102,6 +2405,15 @@ if (typeof document !== 'undefined') {
     const u = cargarUI(); u.vista = v; guardarUI(u);
     if (v === 'hab') pintarHab();
   }
+  const SUBS = ['necesito', 'diseno', 'idea', 'calculo'];
+  function mostrarSub(sub) {
+    if (!SUBS.includes(sub)) sub = 'necesito';
+    document.querySelectorAll('#vista-cortes > section[data-sub]').forEach(sec => sec.classList.toggle('sub-oculta', sec.dataset.sub !== sub));
+    document.querySelectorAll('#sub-nav button').forEach(b => b.classList.toggle('act', b.dataset.sub === sub));
+    const u = cargarUI(); u.sub = sub; guardarUI(u);
+    pedir3D();
+  }
+  $('sub-nav').addEventListener('click', ev => { const b = ev.target.closest('button[data-sub]'); if (b) mostrarSub(b.dataset.sub); });
   $('nav-vistas').addEventListener('click', ev => { const b = ev.target.closest('button[data-vista]'); if (b) mostrarVista(b.dataset.vista); });
 
   function opcionesHab() { return { snap: $('hab-snap').checked, grid: +$('hab-grid').value, thr: 4 }; }
@@ -2810,6 +3122,17 @@ if (typeof document !== 'undefined') {
       png() { dibujar(); return cv.toDataURL('image/png'); },
     };
   }
+  const anim3D = { p: 0, c: 0, pt: 0, ct: 0, raf: 0 };
+  function paso3D() {
+    anim3D.raf = 0;
+    const mv = (a, b) => Math.abs(a - b) < 0.05 ? b : a + Math.sign(b - a) * 0.05;
+    anim3D.p = mv(anim3D.p, anim3D.pt); anim3D.c = mv(anim3D.c, anim3D.ct);
+    dibujar3D();
+    if (anim3D.p !== anim3D.pt || anim3D.c !== anim3D.ct) anim3D.raf = requestAnimationFrame(paso3D);
+  }
+  function mover3D() { if (!anim3D.raf) anim3D.raf = requestAnimationFrame(paso3D); }
+  $('v3d-puertas').addEventListener('click', () => { anim3D.pt = anim3D.pt ? 0 : 1; mover3D(); });
+  $('v3d-cajones').addEventListener('click', () => { anim3D.ct = anim3D.ct ? 0 : 1; mover3D(); });
   function pedir3D() {
     if (pend3D) return; pend3D = true;
     requestAnimationFrame(() => { pend3D = false; dibujar3D(); });
@@ -2819,11 +3142,11 @@ if (typeof document !== 'undefined') {
     if (!sec || !cv || sec.classList.contains('colapsada') || $('vista-cortes').hidden || !cv.clientWidth) return;
     if (!visor3D && !visor3DFallo) { try { visor3D = crearVisor3D(cv); } catch (e) { visor3DFallo = true; } }
     if (visor3DFallo) { $('v3d-msg').innerHTML = '<div class="aviso">⚠ Este navegador no permite gráficos 3D (WebGL). Probá con Chrome, Safari o Firefox actualizados.</div>'; return; }
-    const d = dis(), m = modelo3D(d), vacio = !m.cajas.length && !m.tubos.length;
+    const d = dis(), m = modelo3D(d, { p: anim3D.p, c: anim3D.c }), vacio = !m.cajas.length && !m.tubos.length && !m.puertas.length && !m.cajones.length;
     $('v3d-msg').innerHTML = vacio ? '<p class="hint">Todavía no hay piezas en el diseño: agregalas en el Diseñador y aparecen aquí.</p>' : '';
     visor3D.poner(m, selId, colorDe, { caja: $('v3d-caja').checked || vacio });
-    $('v3d-info').innerHTML = `<b>${esc(estado.muebles[estado.activo].nombre)}</b> · ${fN(d.ancho)} de ancho × ${fN(d.alto)} de alto × ${fN(d.prof)} de fondo (cm) · ${m.cajas.length} pieza(s) de madera${m.tubos.length ? ' + ' + m.tubos.length + ' tubo(s)' : ''}`;
-    $('v3d-leyenda').innerHTML = vacio ? '' : leyendaHTML(d.el.map(e => e.nombre));
+    $('v3d-info').innerHTML = `<b>${esc(estado.muebles[estado.activo].nombre)}</b> · ${fN(d.ancho)} de ancho × ${fN(d.alto)} de alto × ${fN(d.prof)} de fondo (cm) · ${m.cajas.length} pieza(s) de madera${m.tubos.length ? ' + ' + m.tubos.length + ' tubo(s)' : ''}${m.puertas.length ? ' + ' + m.puertas.length + ' puerta(s)' : ''}${m.cajones.length ? ' + ' + m.cajones.length + ' cajón(es)' : ''}`;
+    $('v3d-leyenda').innerHTML = vacio ? '' : leyendaHTML(d.el.map(e => e.nombre).concat(m.puertas.length ? ['Puerta'] : [], m.cajones.length ? ['Cajón frente'] : []));
   }
   $('v3d-botones').addEventListener('click', ev => {
     const b = ev.target.closest('button[data-v]'); if (!b || !visor3D) return;
@@ -2869,7 +3192,7 @@ if (typeof document !== 'undefined') {
     }
     const li = a => a.map(x => `<li>${esc(x)}</li>`).join('');
     $('ia-res').innerHTML = `<div class="ok-box"><b>✔ Listo, lo dibujé. Esto es lo que entendí:</b><ul>${li(g.resumen)}</ul></div>`
-      + it.supuestos.map(x => `<div class="aviso nota">ℹ ${esc(x)}</div>`).join('')
+      + it.supuestos.concat(g.supuestos || []).map(x => `<div class="aviso nota">ℹ ${esc(x)}</div>`).join('')
       + it.avisos.concat(g.avisos).map(x => `<div class="aviso warn">⚠ ${esc(x)}</div>`).join('')
       + `<div class="no-print"><button class="primary" data-ia="ver">✏ Ver en el Diseñador</button> <button class="primary" data-ia="3d">🧊 Ver en 3D</button> <button data-ia="undo">↩ Deshacer</button></div>
          <p class="hint">Ahora podés ajustar cualquier pieza como en un diseño normal. Si algo no es lo que querías, cambiá la frase y tocá “Dibujar” de nuevo.</p>`;
@@ -2915,7 +3238,10 @@ if (typeof document !== 'undefined') {
     u.colapsadas = seccionesCard().map((sec, i) => sec.classList.contains('colapsada') ? i : -1).filter(i => i >= 0);
     guardarUI(u);
   }
-  function expandir(sec) { if (sec && sec.classList.contains('colapsada')) { aplicarColapso(sec, false); guardarColapsadas(); } }
+  function expandir(sec) {
+    if (sec && sec.dataset.sub && sec.classList.contains('sub-oculta')) mostrarSub(sec.dataset.sub);
+    if (sec && sec.classList.contains('colapsada')) { aplicarColapso(sec, false); guardarColapsadas(); }
+  }
   function iniciarColapsables() {
     const secs = seccionesCard();
     const guardadas = new Set(cargarUI().colapsadas || []);
@@ -2961,8 +3287,9 @@ if (typeof document !== 'undefined') {
   iniciar();
   pintarPresetsHab(0);
   iniciarColapsables();
+  mostrarSub(cargarUI().sub);
   mostrarVista(cargarUI().vista === 'hab' ? 'hab' : 'cortes');
   pedir3D();
 }
 
-if (typeof module !== 'undefined') module.exports = { interpretarIdea, construirIdea, IDEA_EJEMPLOS, modelo3D, mallas3D, rgbHex, m4mul, m4persp, m4look, esL, ajustarL, areaItem, puntosL, partesHab, partesObst, distLibresItem, numerosDeDiseno, LADOS, frenteVisual, frenteLocalDesdeVisual, obstaculosHab, distLibres, espaciosEntre, espaciosLibres, cabeEnLibre, geomHab, rectDentro, distParedes, ubicarPuerta, cerrarParedes, paredesRect, esRectangular, PRESETS_HAB, nuevaHab, rectHab, revisarHabitacion, posicionLibre, snapMove, revisarDiseno, calcularPlano, svgPlano, retazosDe, colorDe, calcularPlan, PLANTILLAS, piezasDesdeDiseno, materialesDesdeDiseno };
+if (typeof module !== 'undefined') module.exports = { geomCajon, piezasPuertasCajones, herrajesPuertasCajones, puertasPorDelante, espaciosDiseno, revisarPuertasCajones, profCorredera, ordNums, etq, interpretarIdea, construirIdea, IDEA_EJEMPLOS, modelo3D, mallas3D, rgbHex, m4mul, m4persp, m4look, esL, ajustarL, areaItem, puntosL, partesHab, partesObst, distLibresItem, numerosDeDiseno, LADOS, frenteVisual, frenteLocalDesdeVisual, obstaculosHab, distLibres, espaciosEntre, espaciosLibres, cabeEnLibre, geomHab, rectDentro, distParedes, ubicarPuerta, cerrarParedes, paredesRect, esRectangular, PRESETS_HAB, nuevaHab, rectHab, revisarHabitacion, posicionLibre, snapMove, revisarDiseno, calcularPlano, svgPlano, retazosDe, colorDe, calcularPlan, PLANTILLAS, piezasDesdeDiseno, materialesDesdeDiseno };

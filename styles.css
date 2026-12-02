@@ -147,3 +147,11 @@ body.print-hab #hab-sec-med{break-before:page}
 #ia-res li{margin:2px 0}
 #ia-destino{min-width:300px;max-width:100%}
 .row label select#ia-destino{width:auto}
+
+/* sub-pestañas de Cortes */
+.sub-nav{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.sub-nav button{margin:0;border-radius:8px;border:1px solid #c9b9a6;background:#fff;color:#573619;padding:9px 14px;font-size:1rem;cursor:pointer}
+.sub-nav button.act{background:#8a5a33;color:#fff;border-color:#8a5a33}
+@media screen{.card.sub-oculta{display:none!important}}
+.pc-panel{border:1px dashed #c9b9a6;border-radius:8px;padding:10px;margin:10px 0;background:#fffaf2}
+.pc-panel table input{width:70px}

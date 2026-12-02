@@ -14,5 +14,5 @@
 - Un SVG que se exporta a PNG lleva estilos en línea (no clases CSS).
 - En el sandbox: `bash -lc 'node --check app.js'`; la lógica pura se prueba en Node con `require('./app.js')` y la interfaz con jsdom; los dibujos/WebGL en el navegador de Playwright con `page.setContent(html)` (no abre `file:` ni `localhost`).
 
-## Pendiente (última conversación)
-Nancy preguntó por qué no se ven las **puertas** ni hay **cajones/gavetas**. Ya decidió que las puertas van **delante con bisagras**. Faltan sus respuestas sobre cajones (correderas, material del fondo) y confirmar por cuál empezar (lo natural: puertas). Plan técnico en `HANDOFF.md` §9.
+## Estado reciente
+Puertas (delante, bisagras) y cajones (correderas metálicas de 1,3 cm por lado, fondo igual) ya están hechos, con códigos P1/C1, 3D abrible, revisión y plano. Cortes tiene 4 sub-pestañas (Lo que necesito · Diseñador · Contame tu idea · Piezas y resultado). Detalle en `CONTEXTO.md` §8 y `HANDOFF.md` §4.5.

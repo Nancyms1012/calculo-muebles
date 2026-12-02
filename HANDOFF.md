@@ -10,7 +10,7 @@ Estado: **funcional, publicado y en `main`**. Este documento sirve para retomar 
 
 1. Leé `CONTEXTO.md` (quién es Nancy, decisiones, **§8 = lo último que se habló y lo pendiente**) y este archivo (cómo está hecho).
 2. **Funciones que ya existen** (no rehacer): diseñador de frente con tipos de pieza y colores · piezas calculadas solas · optimizador de cortes (melamina, siempre gira, rellena sobrantes entre tablas) · varios muebles con ✔ para el cálculo · Revisar medidas con corrección automática · Plano de armado (PNG/PDF) · # de pieza en el esquema de corte · **Vista 3D (WebGL)** · **“Contame tu idea y la dibujo”** (texto → diseño, con reglas) · pestaña **Habitación** (paredes una por una, puertas sobre pared, ventanas, alfombras, división interna, muebles en L, frente, espacios libres, “¿dónde cabe?”, traer muebles de madera) · secciones contraíbles · respaldo `.json`.
-3. **Pendiente principal:** puertas visibles y cajones/gavetas (ver §9 y `CONTEXTO.md` §8). **Decisión ya tomada por Nancy: las puertas van “delante con bisagras”** (batientes, montadas por delante cubriendo el frente). **Faltan dos respuestas** para los cajones (correderas y material del fondo) y confirmar el orden (lo natural: puertas primero). No programar cajones sin esas respuestas.
+3. **Puertas y cajones ya están hechos** (ver `CONTEXTO.md` §8 y §4.5 de este archivo). Cortes tiene 4 sub-pestañas (`data-sub` en cada `<section>`, `mostrarSub`, `expandir` cambia de sub-pestaña sola).
 4. Cómo trabajar con ella: español con voseo, centímetros, cambios chicos y probados, mostrar capturas/resultado, **recargar con Ctrl+Shift+R** después de cada publicación, y **no cambiar los colores que ella eligió**.
 5. Validar siempre: `node --check app.js` (con `bash -lc`), probar con jsdom y, para dibujos, con el navegador real (ver §8).
 
@@ -155,6 +155,12 @@ Orden de reglas (cada una puede traer `fix` automático):
 - Si el navegador no tiene WebGL, `crearVisor3D` lanza error, se muestra un aviso y el resto de la app sigue igual (en jsdom/Node no hay WebGL: allí solo se prueba `modelo3D`/`mallas3D`).
 - Solo se dibuja si la sección no está contraída, la pestaña de cortes está visible y el canvas tiene ancho (`clientWidth > 0`).
 - **Insertar las secciones “🧊 Vista 3D” y “💡 Contame tu idea” movió los índices** de las secciones contraídas guardadas en `calcMuebles_ui` (efecto menor).
+
+### 4.5 Puertas y cajones
+- Datos: `diseno.puertas=[{x,y,w,h,esp,bisagra}]`, `diseno.cajones=[{x,y,w,h,prof}]`, `diseno.holgura` (1,3). Se inicializan en `nuevoDiseno()`, `migrar()` y `dis()`. Sin ids: los códigos son por posición (P1…, C1…).
+- Lógica pura (exportada): `geomCajon`, `piezasPuertasCajones`, `herrajesPuertasCajones`, `puertasPorDelante`, `espaciosDiseno`, `profCorredera`, `revisarPuertasCajones`, `ordNums`/`etq` (códigos mezclados número/texto). `modelo3D(d,{p,c})` devuelve `puertas` y `cajones`; `mallas3D` los gira/desliza según `m.pT`/`m.cT` (0–1).
+- Los códigos P/C van como `nums` de texto: ordenar y mostrar siempre con `ordNums` y `etq`.
+- UI: panel `#pc-panel`; las tablas usan `data-pu`/`data-ca` (no `data-d`, que es de las tablas del diseño).
 
 ## 5. Convenciones de dibujo
 

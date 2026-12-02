@@ -20,6 +20,8 @@ La app tiene dos pestañas arriba: **🪵 Cortes de madera** y **🏠 Habitació
 
 ### 🪵 Cortes de madera
 
+La página tiene 4 sub-pestañas: **Lo que necesito**, **Diseñador** (con Vista 3D), **Contame tu idea** y **Piezas y resultado**. En el Diseñador podés poner **puertas** (por delante, con bisagras) y **cajones** (correderas metálicas); salen en la lista de cortes con códigos P1… y C1… y se pueden abrir en 3D.
+
 0. **💡 Contame tu idea y la dibujo:** escribís una frase como *“Closet de 120 de ancho, 200 de alto y 55 de fondo con tubo para ropa a la izquierda y 4 repisas a la derecha”* y la app arma el diseño (piezas, posiciones, división, tubo, repisas), te dice **qué entendió** (y qué supuso si faltaba algo) y lo dibuja en el Diseñador y en la Vista 3D. Se puede dibujar como **mueble nuevo** (otra pestaña) o **reemplazando** el actual, y se puede **deshacer**. Entiende closet, perchero, librero, zapatera, mueble de TV, escritorio, gabinete, cómoda y mesa de noche. **No usa inteligencia artificial ni internet:** reconoce palabras y medidas; si no entiende, lo dice. No dibuja cajones, respaldos ni patas; las puertas se agregan como “piezas adicionales”.
 1. **Diseño del mueble** (sección “Diseñador”): poné ancho, alto, fondo y espesor, y agregá piezas con los botones (Techo, Piso, Costado, División, Repisa, Tubo para ropa, otra horizontal/vertical). Se arrastran, se duplican y se borran. Cada pieza tiene su color y muestra sus medidas.
 2. **Plantillas rápidas** (Mesa, Banco, Librero, Gabinete, Tabla o estante, Otro): generan piezas con medidas que podés editar.

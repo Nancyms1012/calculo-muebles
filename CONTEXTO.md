@@ -127,25 +127,17 @@ El color se decide por el **nombre** de la pieza (expresiones regulares en `COLO
 
 ---
 
-## 8. Preguntas abiertas y próximo paso (lo último que se habló)
+## 8. Lo último que se hizo y lo pendiente
 
-**Pedido de Nancy (sin hacer todavía): que las puertas se vean y que existan cajones/gavetas.**
+**✅ HECHO (nov 2026): puertas visibles y cajones con correderas, más sub-pestañas en Cortes.**
 
-Por qué no existen hoy:
-- **Puertas:** solo se agregan como “piezas adicionales” (para el cálculo de cortes); no tienen posición en el diseño, por eso no salen en el Diseñador ni en el 3D. Además una puerta tapa el interior, así que en 3D hace falta poder **abrir/cerrar**.
-- **Cajones:** nunca se programaron. Un cajón son 5 piezas (frente, 2 lados, trasera, fondo) con holguras de correderas; la app solo avisa “no se dibujan”.
-
-Plan propuesto (ya explicado a Nancy):
-- **Puertas** como piezas reales del diseño (con lado de bisagra): se dibujan en el Diseñador, se cortan solas y en el 3D hay botón “Abrir / cerrar puertas”.
-- **Cajones**: botón “+ Cajón” (espacio, alto y fondo) que arma las 5 piezas con holgura de correderas, las pone en la lista de cortes y las muestra en 3D (frente visible, opción de abrir).
-- **“Contame tu idea”**: frases como “2 puertas” o “3 cajones” se dibujarían de verdad.
-
-**Le preguntamos tres cosas. Estado de las respuestas:**
-1. ✅ **RESPONDIDA — Puertas: “Delante con bisagras”** → puertas **batientes (con bisagras), montadas por delante** (cubren el frente del mueble, incluidos los costados), no encajadas ni corredizas. Con dos puertas, las bisagras van en los costados exteriores; con una sola, en un lado a elegir (por defecto izquierda). Medidas sugeridas: ancho de cada puerta = (ancho total − holguras) / n, con ~0,2 cm de holgura entre puertas (hoy `construirIdea` usa `A/n − 0,4`), alto = alto total (o el alto del frente si hay cajones).
-2. ⏳ **SIN RESPONDER** — Cajones: ¿correderas metálicas? (se propone 1,3 cm de holgura por lado) y ¿fondo de la misma melamina o más delgado (0,3–0,6 cm)?
-2. Cajones: ¿con correderas metálicas? (se propone 1,3 cm de holgura por lado). ¿El fondo del cajón es de la misma melamina o de un material más delgado (0,3–0,6 cm)? Si es más delgado hay que agregar esa tabla en “Tablas que venden”.
-3. ⏳ **SIN RESPONDER** — ¿Empezar por puertas, por cajones o por las dos? (Como respondió primero lo de las puertas, lo natural es **empezar por las puertas**; confirmarlo antes de programar).
-
-Mientras tanto, ella puede agregar puertas y cajones a mano en “Piezas adicionales” de cada mueble.
+Respuestas de Nancy: (1) puertas **delante con bisagras**; (2) cajones con **correderas metálicas**, holgura que ella escribió “1,3mm” y luego **aclaró que son 1,3 cm** por lado (editable en el panel, `diseno.holgura`), **fondo del mismo material**; (3) **ambas** cosas.
+- **Puertas** (`diseno.puertas`): batientes por delante, cubren el frente; 2+ puertas → bisagras en los extremos; 1 → izquierda. Botón “Poner puertas” (1–6), tabla editable (ancho, alto, izq., arriba, bisagra). Código **P1, P2…** en lista de cortes y plano. Bisagras: 2 hasta 100 cm de alto, 3 hasta 150, 4 hasta 200, 5 más.
+- **Cajones** (`diseno.cajones`): se agregan en un espacio entre divisiones, apilados desde el piso. 5 piezas del mismo espesor: frente (abertura − 0,4 × alto − 0,4), 2 lados (largo = corredera, alto = frente − 3,5), trasera y fondo (ancho de caja − 2 espesores; el fondo mide corredera − espesor). Ancho de caja = abertura − 2 × holgura. Código **C1, C2…**. Corredera por defecto: la más larga (de 5 en 5, máx. 60) que cabe en el fondo.
+- **3D**: botones “Abrir / cerrar puertas” y “Abrir / cerrar cajones” (animados).
+- **Revisión**: cajón que choca con tablas u otro cajón, muy angosto (<20), corredera más larga que el fondo útil; puertas que se montan, muy anchas (>60) o que tapan cajones (aviso).
+- **Plano de armado**: tabla extra con P y C, medidas y posición. **Herrajes** (bisagras y correderas) se listan aparte.
+- **Contame tu idea**: entiende “2 puertas”, “3 cajones”, “3 cajones a la derecha”; cómoda sin más datos = 3 cajones; mesa de noche = 1 cajón + 1 repisa; las puertas ya no son “piezas adicionales”.
+- **Sub-pestañas en Cortes** (pedido de Nancy): 📝 Lo que necesito (notas + 1. Diseño del mueble) · ✏ Diseñador (con 3D) · 💡 Contame tu idea · 🧮 Piezas y resultado (piezas, tablas, calcular, resultado, revisión, plano, respaldo; la 4.ª la agregué yo para no dejar esas secciones sin lugar).
 
 **Otras pendientes menores:** ver `HANDOFF.md` §9 (ideas) y la pregunta antigua: *¿la división del cuarto de su hija necesita una abertura o puerta?* (hoy las puertas solo van en las paredes del contorno).

@@ -18,13 +18,19 @@
 </nav>
 
 <main id="vista-cortes" class="pagina">
-  <section class="card">
+  <nav id="sub-nav" class="sub-nav no-print">
+    <button data-sub="necesito" class="act">📝 Lo que necesito</button>
+    <button data-sub="diseno">✏️ Diseñador</button>
+    <button data-sub="idea">💡 Contame tu idea</button>
+    <button data-sub="calculo">🧮 Piezas y resultado</button>
+  </nav>
+  <section class="card" data-sub="necesito">
     <h2>📝 Lo que necesito</h2>
     <p class="hint">Escribí acá la descripción del mueble, medidas, ideas o pendientes. Se guarda solo y sale en la impresión.</p>
     <textarea id="notas" rows="4" placeholder="Ej: Librero para la sala, 4 repisas, madera de pino, que quepa en la pared de 1.20 m..."></textarea>
   </section>
 
-  <section class="card" id="ia-sec">
+  <section class="card" id="ia-sec" data-sub="idea">
     <h2>💡 Contame tu idea y la dibujo</h2>
     <p class="hint">Escribí cómo querés el mueble, con tus palabras (medidas en cm; también entiende “1.20 m”). La app lo dibuja en el Diseñador y en la Vista 3D, y después lo podés ajustar como cualquier diseño. Te dice qué entendió y podés deshacerlo.</p>
     <textarea id="ia-texto" rows="3" placeholder="Ej: Closet de 120 de ancho, 200 de alto y 55 de fondo con tubo para ropa a la izquierda y 4 repisas a la derecha"></textarea>
@@ -44,12 +50,13 @@
         <li><b>Medidas:</b> “120 de ancho”, “ancho 120”, “2 m de alto”, “55 de fondo” (o “profundidad”), “140 de largo”, o juntas como “120 x 200 x 50” (se leen como ancho × alto × fondo). Si no decís una medida, usa una típica y te avisa.</li>
         <li><b>Qué lleva:</b> “4 repisas”, “una división”, “dividido en 3 espacios”, “tubo para ropa”, “2 tubos”, “2 puertas”. Podés agregar “a la izquierda” o “a la derecha” (por ejemplo, “tubo a la izquierda y 3 repisas a la derecha”). Si solo decís qué mueble es, usa lo típico.</li>
         <li><b>Grosor:</b> “tablas de 1.6” o “espesor 1.8”. Si no, usa el espesor del diseñador.</li>
-        <li><b>No dibuja:</b> cajones, respaldos, espejos, patas. Las puertas se agregan como “piezas adicionales” (se cortan, pero no se ven en el dibujo).</li>
+        <li><b>Puertas y cajones:</b> “2 puertas” (por delante, con bisagras en los extremos), “3 cajones”, “3 cajones a la derecha”. Los cajones llevan correderas metálicas; una cómoda sin más datos sale con 3 cajones.</li>
+        <li><b>No dibuja:</b> respaldos, espejos, patas.</li>
       </ul>
     </details>
   </section>
 
-  <section class="card">
+  <section class="card" data-sub="necesito">
     <h2>1. Diseño del mueble</h2>
     <p class="hint">Elegí una plantilla, poné las medidas totales y se generan las piezas. Después podés editarlas o agregar más.</p>
     <div class="row">
@@ -62,7 +69,7 @@
     <svg id="vista-mueble" class="vista" viewBox="0 0 300 200"></svg>
   </section>
 
-  <section class="card">
+  <section class="card" data-sub="diseno">
     <h2>✏️ Diseñador (vista de frente)</h2>
     <div class="muebles-bar">
       <div id="m-tabs"></div>
@@ -93,6 +100,30 @@
       <button id="d-add-h">+ Otra horizontal</button>
       <button id="d-add-v">+ Otra vertical</button>
     </div>
+    <div id="pc-panel" class="pc-panel">
+      <p class="hint"><b>Puertas y cajones:</b> las puertas van por delante con bisagras (cubren el frente); los cajones llevan correderas metálicas y su fondo es del mismo material. Todas las medidas salen solas y aparecen en la lista de cortes con los códigos <b>P1, P2…</b> y <b>C1, C2…</b></p>
+      <div class="row">
+        <label>Cantidad de puertas<select id="pu-n"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
+        <button id="pu-poner" class="primary">🚪 Poner puertas</button>
+        <button id="pu-quitar" class="danger">Quitar puertas</button>
+      </div>
+      <div class="row">
+        <label>Cajones en<select id="ca-esp"></select></label>
+        <label>Cantidad<input type="number" id="ca-n" min="1" max="10" value="3"></label>
+        <label>Alto de cada cajón (cm)<input type="number" id="ca-h" min="8" step="0.5" value="20"></label>
+        <label title="Lo que ocupa cada corredera metálica a cada lado de la caja del cajón">Corredera por lado (cm)<input type="number" id="ca-holg" min="0" step="0.1" value="1.3"></label>
+        <button id="ca-poner" class="primary">🗄 Agregar cajones</button>
+        <button id="ca-quitar" class="danger">Quitar todos los cajones</button>
+      </div>
+      <label class="check"><input type="checkbox" id="pc-ver" checked> Mostrar puertas y cajones en el dibujo</label>
+      <div id="pu-tabla-wrap" class="table-wrap" hidden>
+        <table id="pu-tabla"><thead><tr><th></th><th>Ancho</th><th>Alto</th><th>Izq.</th><th>Arriba</th><th>Bisagra</th><th></th></tr></thead><tbody></tbody></table>
+      </div>
+      <div id="ca-tabla-wrap" class="table-wrap" hidden>
+        <table id="ca-tabla"><thead><tr><th></th><th>Ancho abertura</th><th>Alto abertura</th><th>Izq.</th><th>Arriba</th><th>Corredera (largo)</th><th></th></tr></thead><tbody></tbody></table>
+      </div>
+      <div id="pc-resumen" class="hint"></div>
+    </div>
     <div id="d-leyenda"></div>
     <svg id="d-canvas" class="canvas" xmlns="http://www.w3.org/2000/svg"></svg>
     <p class="hint">“Profundidad” es el fondo de la tabla (lo que no se ve de frente) y pasa a ser el ancho de la pieza.</p>
@@ -107,7 +138,7 @@
     <button id="d-limpiar" class="danger">Borrar todo el diseño</button>
   </section>
 
-  <section class="card" id="v3d-sec">
+  <section class="card" id="v3d-sec" data-sub="diseno">
     <h2>🧊 Vista 3D del mueble</h2>
     <p class="hint">Así se ve el mueble armado con las piezas de tu diseño. <b>Arrastrá</b> para girarlo, usá la <b>rueda del mouse o pellizcá</b> para acercar, y <b>doble clic</b> para volver a la vista inicial. Se actualiza solo cuando cambiás el diseño; la pieza seleccionada en el diseñador se marca en rojo. Las piezas se apoyan contra la parte de atrás y su fondo crece hacia el frente.</p>
     <div id="v3d-botones" class="no-print">
@@ -116,6 +147,8 @@
       <button data-v="lado">Lado</button>
       <button data-v="atras">Atrás</button>
       <button data-v="arriba">Arriba</button>
+      <button id="v3d-puertas" hidden>🚪 Abrir / cerrar puertas</button>
+      <button id="v3d-cajones" hidden>🗄 Abrir / cerrar cajones</button>
       <label class="check"><input type="checkbox" id="v3d-caja"> Mostrar la caja del mueble</label>
     </div>
     <div id="v3d-msg"></div>
@@ -126,7 +159,7 @@
     <p class="hint">Las “piezas adicionales” de la sección 2 no aparecen aquí porque no tienen una posición en el diseño.</p>
   </section>
 
-  <section class="card">
+  <section class="card" data-sub="calculo">
     <h2>2. Piezas a cortar</h2>
     <p class="hint">Se calculan <b>automáticamente</b> a partir de tu diseño. Todas las medidas en centímetros (cm). “Largo” es la medida a lo largo de la veta.</p>
     <div id="piezas-auto"></div>
@@ -143,7 +176,7 @@
     <button id="btn-limpiar-piezas" class="danger">Borrar todas</button>
   </section>
 
-  <section class="card">
+  <section class="card" data-sub="calculo">
     <h2>3. Tablas que venden</h2>
     <p class="hint">Medidas totales de cada tabla en la tienda. El precio es opcional (si lo ponés, se elige la opción más barata).</p>
     <div class="table-wrap">
@@ -163,7 +196,7 @@
     <button id="btn-calcular" class="primary big">Calcular</button>
   </section>
 
-  <section class="card" id="resultado" hidden>
+  <section class="card" id="resultado" data-sub="calculo" hidden>
     <h2>Resultado</h2>
     <div id="rev-aviso"></div>
     <div id="incluidos-res"></div>
@@ -178,7 +211,7 @@
     <button id="btn-imprimir">🖨️ Imprimir / PDF</button>
   </section>
 
-  <section class="card" id="rev-sec">
+  <section class="card" id="rev-sec" data-sub="calculo">
     <h2>✅ Revisar que las medidas calcen</h2>
     <p class="hint">Revisa el diseño como lo harías a mano con la cinta: que cada repisa o tapa calce entre los costados, que las divisiones lleguen de tabla a tabla, que nada se pase del mueble ni quede encimado. Por defecto revisa el mueble de la pestaña en la que estás. Lo que tenga arreglo se puede corregir con un botón.</p>
     <label class="inline">Mostrar <select id="rev-modo"><option value="activo">Solo el mueble de la pestaña activa</option><option value="todos">Todos los muebles marcados con ✔</option></select></label>
@@ -186,7 +219,7 @@
     <div id="rev-out"></div>
   </section>
 
-  <section class="card" id="plano-sec">
+  <section class="card" id="plano-sec" data-sub="calculo">
     <h2>📐 Plano de armado</h2>
     <p class="hint">Genera un esquema con la medida exacta de dónde va cada pieza (alturas desde el piso, distancias desde el borde y espacios libres) para usarlo al armar. Por defecto muestra el mueble de la pestaña en la que estás (si cambiás de pestaña, se actualiza solo). Si cambiás el diseño, volvé a generarlo.</p>
     <label class="inline">Mostrar <select id="plano-modo"><option value="activo">Solo el mueble de la pestaña activa</option><option value="todos">Todos los muebles marcados con ✔</option></select></label>
@@ -194,7 +227,7 @@
     <div id="plano-out"></div>
   </section>
 
-  <section class="card no-print">
+  <section class="card no-print" data-sub="calculo">
     <h2>Respaldo</h2>
     <button id="btn-export">📤 Exportar proyecto</button>
     <button id="btn-import">📥 Importar proyecto</button>
