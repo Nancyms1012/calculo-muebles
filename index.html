@@ -32,14 +32,18 @@
 
   <section class="card" id="ia-sec" data-sub="idea">
     <h2>💡 Contame tu idea y la dibujo</h2>
-    <p class="hint">Escribí cómo querés el mueble, con tus palabras (medidas en cm; también entiende “1.20 m”). La app lo dibuja en el Diseñador y en la Vista 3D, y después lo podés ajustar como cualquier diseño. Te dice qué entendió y podés deshacerlo.</p>
+    <p class="hint">Escribí cómo querés el mueble, con tus palabras (medidas en cm; también entiende “1.20 m”). La app lo dibuja aquí mismo (dibujo de frente y Vista 3D). Los muebles de esta pestaña son solo los que dibuja la app; los del Diseñador son los que dibujás vos. Te dice qué entendió; si algo no lo entendió bien, cambiá la frase y tocá “Corregir y dibujar de nuevo”.</p>
     <textarea id="ia-texto" rows="3" placeholder="Ej: Closet de 120 de ancho, 200 de alto y 55 de fondo con tubo para ropa a la izquierda y 4 repisas a la derecha"></textarea>
+    <div id="ia-tabs" class="muebles-tabs"></div>
     <div class="row">
-      <label>Dibujarlo en
-        <select id="ia-destino"><option value="nuevo">Un mueble nuevo (otra pestaña)</option><option value="reemplazar">En el mueble que estoy viendo (reemplaza su diseño)</option></select>
-      </label>
       <button id="ia-dibujar" class="primary big">✨ Dibujar mi idea</button>
     </div>
+    <div id="ia-acciones" class="row" hidden>
+      <button id="ia-nueva">➕ Nueva idea (otro mueble)</button>
+      <button id="ia-mover" title="Lo pasa al Diseñador para editarlo tabla por tabla">✏ Pasar al Diseñador</button>
+      <button id="ia-del" class="danger">🗑 Quitar esta idea</button>
+    </div>
+    <p class="hint" id="ia-modo"></p>
     <p class="hint">Tocá un ejemplo para probar:</p>
     <div id="ia-ejemplos"></div>
     <div id="ia-res"></div>

@@ -147,4 +147,7 @@ Respuestas de Nancy: (1) puertas **delante con bisagras**; (2) cajones con **cor
 
 - **Corregir la idea** (pedido de Nancy): después de dibujar, el botón pasa a “🔁 Corregir y dibujar de nuevo” y reemplaza **el mismo mueble** (`estado.ideaUid`), sin crear otra pestaña. “Deshacer” vuelve a como estaba antes de ese dibujo; si el dibujo había creado un mueble nuevo, lo quita y avisa a qué mueble volvió (antes confundía porque cambiaba al mueble anterior sin explicar).
 
+- **Muebles separados por origen** (pedido de Nancy): cada mueble tiene `origen` `'manual'` (Diseñador, lo dibuja ella) o `'idea'` (Contame tu idea, lo dibuja la app). El Diseñador solo muestra y edita los manuales; Contame tu idea solo los de idea (pestañas 💡, dibujo, 3D, “Corregir y dibujar de nuevo”, “Nueva idea”, “Pasar al Diseñador”, “Quitar esta idea”). Al cambiar de sub-pestaña se activa el último mueble del tipo correspondiente (`asegurarMueble`). Siempre existe al menos un mueble manual. El filtro “Muebles que voy a hacer” junta los dos tipos. Los muebles viejos de antes de este cambio quedaron como manuales (se pueden borrar con 🗑).
+- Se corrigió un error de “Eliminar este mueble”: al borrar, el diseño borrado se copiaba sobre el mueble vecino (`quitarMueble`).
+
 **Otras pendientes menores:** ver `HANDOFF.md` §9 (ideas) y la pregunta antigua: *¿la división del cuarto de su hija necesita una abertura o puerta?* (hoy las puertas solo van en las paredes del contorno).
