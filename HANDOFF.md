@@ -1,10 +1,18 @@
 # HANDOFF — Guía técnica para continuar el trabajo
 
-Estado: **funcional y publicado en `main`**. Este documento sirve para retomar el desarrollo sin perder nada. Complementa a [`README.md`](README.md) (uso) y [`CONTEXTO.md`](CONTEXTO.md) (por qué y decisiones).
+Estado: **funcional, publicado y en `main`**. Este documento sirve para retomar el desarrollo sin perder nada. Complementa a [`README.md`](README.md) (uso) y [`CONTEXTO.md`](CONTEXTO.md) (por qué y decisiones).
 
 - Repo: `Nancyms1012/calculo-muebles`, rama `main`, deploy = `git push` (Cloudflare Pages: preset None, sin build, output `/`).
-- **Pendiente de confirmar con Nancy:** si ya conectó el repo a Cloudflare Pages y cuál es la URL final (el subdominio exacto puede llevar un sufijo; otras apps suyas lo tuvieron).
+- **App publicada: https://calculo-muebles.pages.dev** (verificada: sirve esta app con todas las funciones). Una vez dicho, el dominio propio es opcional (`muebles.raceclubhub.com` desde *Custom domains* del proyecto).
 - Sin dependencias, sin `package.json`, sin build, sin tests automáticos en el repo (las pruebas se hicieron con scripts temporales, ver §8).
+
+## 0. Si es un chat nuevo: leé esto primero
+
+1. Leé `CONTEXTO.md` (quién es Nancy, decisiones, **§8 = lo último que se habló y lo pendiente**) y este archivo (cómo está hecho).
+2. **Funciones que ya existen** (no rehacer): diseñador de frente con tipos de pieza y colores · piezas calculadas solas · optimizador de cortes (melamina, siempre gira, rellena sobrantes entre tablas) · varios muebles con ✔ para el cálculo · Revisar medidas con corrección automática · Plano de armado (PNG/PDF) · # de pieza en el esquema de corte · **Vista 3D (WebGL)** · **“Contame tu idea y la dibujo”** (texto → diseño, con reglas) · pestaña **Habitación** (paredes una por una, puertas sobre pared, ventanas, alfombras, división interna, muebles en L, frente, espacios libres, “¿dónde cabe?”, traer muebles de madera) · secciones contraíbles · respaldo `.json`.
+3. **Pendiente principal:** puertas visibles y cajones/gavetas (ver §9 y `CONTEXTO.md` §8). **Decisión ya tomada por Nancy: las puertas van “delante con bisagras”** (batientes, montadas por delante cubriendo el frente). **Faltan dos respuestas** para los cajones (correderas y material del fondo) y confirmar el orden (lo natural: puertas primero). No programar cajones sin esas respuestas.
+4. Cómo trabajar con ella: español con voseo, centímetros, cambios chicos y probados, mostrar capturas/resultado, **recargar con Ctrl+Shift+R** después de cada publicación, y **no cambiar los colores que ella eligió**.
+5. Validar siempre: `node --check app.js` (con `bash -lc`), probar con jsdom y, para dibujos, con el navegador real (ver §8).
 
 ---
 
@@ -199,7 +207,18 @@ No hay tests en el repo; se usaron scripts temporales **fuera del repo** (p. ej.
 
 ## 9. Pendientes y mejoras posibles
 
-**Pedido por Nancy y aún sin resolver:** nada abierto. Última aclaración pendiente: *¿la división del cuarto de su hija necesita una abertura / puerta?* (hoy las puertas solo van en paredes del contorno).
+**Pedido por Nancy y aún sin resolver: puertas visibles + cajones/gavetas** (ver `CONTEXTO.md` §8 para las 3 preguntas abiertas). Una vez respondidas, el plan técnico sugerido es:
+
+- **Puertas** (hoy son solo `piezas` adicionales sin posición; **decidido: batientes con bisagras, montadas por delante**, es decir, `montaje:'frente'` y no hace falta soportar corredizas ni encajadas por ahora): agregar un elemento de diseño nuevo, p. ej. `{tipo:'puerta', orient:'F' (frontal), x, y, w (ancho), h (alto), esp, bisagra:'izq'|'der'}`. Con 2 puertas las bisagras van en los costados exteriores; con 1, a elegir (por defecto izquierda).
+  - Diseñador: dibujar un recuadro translúcido/punteado sobre el frente (con un arco o línea de bisagra) sin tapar lo de atrás.
+  - Cortes: `piezasDesdeDiseno` debe emitir la pieza `largo = h, ancho = w, espesor = esp` (hoy ignora lo que no sea `H`/`V`); retirar la pieza “Puerta” de `construirIdea` (hoy va a `piezas`).
+  - 3D: nueva caja en `modelo3D` con `z0 = P, z1 = P + esp` (montaje por delante) y botón **“Abrir / cerrar puertas”** que rota la caja alrededor del borde de la bisagra (ángulo ~100°).
+  - Revisión: la puerta no debe disparar “se montan” con las piezas de atrás (excluirla de `calcularPlano().choques` o ponerla en otra capa); colores: agregar `Puerta` a `COLORES`.
+  - “Contame tu idea”: ya reconoce “puertas” (cantidad); pasar a crear los elementos reales.
+- **Cajones**: elemento `{tipo:'cajon', x, y, w (hueco), h (alto del frente), prof}` que **genera 5 piezas** (frente, 2 lados, trasera, fondo) con holgura de correderas (propuesta 1,3 cm por lado; largo de corredera ≈ fondo del hueco redondeado hacia abajo a 30/35/40/45/50). El fondo puede ser de otro espesor (→ otra tabla en “Tablas que venden”; `calcularPlan` agrupa por espesor, así que ya lo soporta). 3D: frente visible y opción de abrir.
+- **Habitación**: las puertas de **muebles** no afectan; solo la distancia “frente libre” podría considerarse al abrir.
+
+**Pregunta antigua sin respuesta:** *¿la división del cuarto de su hija necesita una abertura / puerta?* (hoy las puertas de la habitación solo van en paredes del contorno).
 
 **Ideas (no pedidas):**
 - “Contame tu idea”: versión con **IA real** (función de Cloudflare Pages + API de un modelo de lenguaje; requiere llave y tiene costo), dibujar cajones, dos o más filas de repisas con alturas dichas (“repisa a 60 cm del piso”) y entender medidas de la habitación también.

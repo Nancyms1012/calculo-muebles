@@ -7,6 +7,7 @@ App web **estática** (HTML + CSS + JavaScript, sin servidor ni instalación) pa
 
 Todo está en español (voseo) y en **centímetros**.
 
+- **App publicada:** <https://calculo-muebles.pages.dev>
 - Repositorio: <https://github.com/Nancyms1012/calculo-muebles> (rama `main`)
 - Archivos: `index.html`, `styles.css`, `app.js` (no hay build, no hay dependencias)
 - Documentos para continuar el trabajo: [`CONTEXTO.md`](CONTEXTO.md) y [`HANDOFF.md`](HANDOFF.md)
@@ -87,6 +88,7 @@ Revisión rápida de sintaxis (si tenés Node): `node --check app.js`.
 
 ## Limitaciones conocidas
 
+- **Puertas y cajones:** las puertas solo se agregan como piezas adicionales (se cortan pero no se ven) y los cajones no existen todavía. Es lo próximo a hacer (ver `CONTEXTO.md` §8).
 - Acomodo automático de cortes (no hay editor manual para mover piezas dentro de una tabla).
 - Habitación: solo vista desde arriba, giros de 90°, paredes en ángulos de 90°.
 - Las puertas solo van en las paredes del contorno (no en divisiones internas).

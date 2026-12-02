@@ -92,26 +92,28 @@ El color se decide por el **nombre** de la pieza (expresiones regulares en `COLO
 
 ---
 
-## 6. Línea de tiempo de lo construido (resumen)
+## 6. Línea de tiempo de lo construido (en orden)
 
-1. Calculadora básica: piezas + tablas + optimizador + esquemas.
-2. Repo `calculo-muebles` creado y publicado; guía de Cloudflare Pages.
-3. Opción “Otro” (piezas a mano) → notas “Lo que necesito” → **Diseñador visual** (arrastrar).
-4. Profundidad del mueble; botones de borrar; tipos de pieza (techo, piso, costado, división, repisa, tubo).
-5. **Piezas calculadas solas** desde el diseño; colores por tipo; medidas dentro de cada tabla.
-6. **Varios muebles** y **elegir pestañas** para el cálculo; reacomodo automático mejorado (melamina).
-7. Plantilla “Tabla o estante”; **Plano de armado** (PNG/PDF); **Revisar medidas** (+ corrección automática); plano y revisión **por pestaña**.
-8. Tubo que atraviesa divisiones + **agujero dibujado**; **secciones contraíbles**.
-9. **Pestaña Habitación**: muebles, giro, puertas, ventanas, alfombras, revisión, medidas para colocar, exportación.
-10. Arreglo de ancho de página (choque de nombre de clase CSS); validación de la división sobre el piso; validación con espesor 1,6.
-11. Habitación: **paredes una por una**, **puertas sobre pared**, **división interna**, **elegir qué muebles traer**, **modificar y guardar medidas** de los muebles predeterminados.
-12. Documentación (`README`, `CONTEXTO`, `HANDOFF`).
-13. Cortes: el esquema de corte y la lista de cortes muestran el **#número de pieza del Plano de armado** (pedido: poder cruzar el corte con el armado).
-15. Habitación: **mueble en L** (escritorio en L dibujado como L real; el hueco cuenta como espacio libre).
-14d. Cortes: **“Contame tu idea y la dibujo”**: describe el mueble con una frase y la app lo dibuja. Se decidió hacerlo **con reglas** (sin IA ni servidor) para mantener la app estática y gratis; una versión con IA real requeriría una función en Cloudflare y una llave de API (costo), y quedó como idea futura.
-14c. Cortes: **Vista 3D del mueble** (pedido tras ver otra app en un reel de Facebook donde el mueble se ve en 3D y se puede girar). Se hizo sin librerías externas (WebGL propio) para mantener la app estática y sin dependencias.
-14. Cortes: arreglo de piezas que salían “invertidas” (50×180 en vez de 180×50): el resultado ahora muestra siempre **largo × ancho como se escribió** y marca con ↻ las que van giradas en la tabla.
-14b. Habitación: **frente** elegible por mueble (la raya negra era confusa: marcaba el frente y ella esperaba otra cosa); **espacios entre muebles**, **espacios libres**, **“¿dónde cabe?”** y aviso opcional de **pasos angostos**.
+1. Calculadora básica: piezas + tablas + optimizador + esquemas. Repo `calculo-muebles` creado y publicado.
+2. Opción “Otro” (piezas a mano), notas “Lo que necesito” y **Diseñador visual** (arrastrar).
+3. Profundidad del mueble; botones de borrar; tipos de pieza (techo, piso, costado, división, repisa, tubo para ropa).
+4. **Piezas calculadas solas** desde el diseño; colores por tipo (los eligió ella); medidas dentro de cada pieza.
+5. **Varios muebles** (pestañas) y casilla ✔ para elegir cuáles entran al cálculo; reacomodo automático mejorado (melamina: siempre gira).
+6. Plantilla “Tabla o estante”; **Plano de armado** (PNG/PDF); **Revisar medidas** con corrección automática; plano y revisión **por pestaña**.
+7. Tubo que atraviesa divisiones + **agujero dibujado**; **secciones contraíbles**.
+8. **Pestaña Habitación**: muebles, giro, puertas, ventanas, alfombras, revisión, medidas para colocar, exportación.
+9. Arreglos: ancho de página (choque de nombre de clase CSS); división montada sobre el piso; validación con espesor 1,6.
+10. Habitación: **paredes una por una** (cuartos en L), **puertas sobre pared**, **división interna**, **elegir qué muebles de madera traer**, **modificar y guardar medidas** de los muebles predeterminados.
+11. Documentación (`README`, `CONTEXTO`, `HANDOFF`).
+12. Habitación: **frente** elegible por mueble (la raya negra confundía), **espacios entre muebles**, **espacios libres**, **“¿dónde cabe?”**, aviso de **pasos angostos**.
+13. Cortes: **# de pieza del Plano de armado** también en el esquema de corte y en la lista de cortes.
+14. Habitación: **mueble en L** (escritorio en L dibujado como L real; el hueco cuenta como espacio libre).
+15. Esquema de corte con **letras negras, en negrita y sin sombra** (para imprimir).
+16. Cortes: arreglo de piezas que salían “invertidas” (50×180 en vez de 180×50): se muestra siempre **largo × ancho como se escribió** y ↻ si va girada.
+17. App **publicada** en Cloudflare Pages: **https://calculo-muebles.pages.dev** (verificado que corresponde a esta app).
+18. **Vista 3D del mueble** (pedido tras ver otra app en un reel de Facebook donde el mueble se ve en 3D y se gira). WebGL propio, sin librerías.
+19. **“Contame tu idea y la dibujo”**: describe el mueble con una frase y la app lo dibuja (con reglas en español, sin IA ni servidor; resumen de lo entendido y deshacer).
+20. **Último mensaje de la sesión:** preguntó *por qué no se ven las puertas y por qué no hay gavetas/cajones*. Se le explicó el motivo y se le hicieron 3 preguntas (ver §8). **Quedó pendiente de su respuesta.**
 
 ---
 
@@ -122,3 +124,28 @@ El color se decide por el **nombre** de la pieza (expresiones regulares en `COLO
 - Vista de frente (alturas) en la habitación; giros libres; paredes no ortogonales.
 - Puertas también en las divisiones internas.
 - Sincronización en la nube (Cloudflare Workers KV, que ella ya paga) para usar la app desde varios dispositivos.
+
+---
+
+## 8. Preguntas abiertas y próximo paso (lo último que se habló)
+
+**Pedido de Nancy (sin hacer todavía): que las puertas se vean y que existan cajones/gavetas.**
+
+Por qué no existen hoy:
+- **Puertas:** solo se agregan como “piezas adicionales” (para el cálculo de cortes); no tienen posición en el diseño, por eso no salen en el Diseñador ni en el 3D. Además una puerta tapa el interior, así que en 3D hace falta poder **abrir/cerrar**.
+- **Cajones:** nunca se programaron. Un cajón son 5 piezas (frente, 2 lados, trasera, fondo) con holguras de correderas; la app solo avisa “no se dibujan”.
+
+Plan propuesto (ya explicado a Nancy):
+- **Puertas** como piezas reales del diseño (con lado de bisagra): se dibujan en el Diseñador, se cortan solas y en el 3D hay botón “Abrir / cerrar puertas”.
+- **Cajones**: botón “+ Cajón” (espacio, alto y fondo) que arma las 5 piezas con holgura de correderas, las pone en la lista de cortes y las muestra en 3D (frente visible, opción de abrir).
+- **“Contame tu idea”**: frases como “2 puertas” o “3 cajones” se dibujarían de verdad.
+
+**Le preguntamos tres cosas. Estado de las respuestas:**
+1. ✅ **RESPONDIDA — Puertas: “Delante con bisagras”** → puertas **batientes (con bisagras), montadas por delante** (cubren el frente del mueble, incluidos los costados), no encajadas ni corredizas. Con dos puertas, las bisagras van en los costados exteriores; con una sola, en un lado a elegir (por defecto izquierda). Medidas sugeridas: ancho de cada puerta = (ancho total − holguras) / n, con ~0,2 cm de holgura entre puertas (hoy `construirIdea` usa `A/n − 0,4`), alto = alto total (o el alto del frente si hay cajones).
+2. ⏳ **SIN RESPONDER** — Cajones: ¿correderas metálicas? (se propone 1,3 cm de holgura por lado) y ¿fondo de la misma melamina o más delgado (0,3–0,6 cm)?
+2. Cajones: ¿con correderas metálicas? (se propone 1,3 cm de holgura por lado). ¿El fondo del cajón es de la misma melamina o de un material más delgado (0,3–0,6 cm)? Si es más delgado hay que agregar esa tabla en “Tablas que venden”.
+3. ⏳ **SIN RESPONDER** — ¿Empezar por puertas, por cajones o por las dos? (Como respondió primero lo de las puertas, lo natural es **empezar por las puertas**; confirmarlo antes de programar).
+
+Mientras tanto, ella puede agregar puertas y cajones a mano en “Piezas adicionales” de cada mueble.
+
+**Otras pendientes menores:** ver `HANDOFF.md` §9 (ideas) y la pregunta antigua: *¿la división del cuarto de su hija necesita una abertura o puerta?* (hoy las puertas solo van en las paredes del contorno).
