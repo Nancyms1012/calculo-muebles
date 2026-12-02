@@ -92,6 +92,14 @@ estado = {
 | Habitación: frente y espacios | `LADOS`, `frenteVisual`, `frenteLocalDesdeVisual` · `obstaculosHab`, `distLibres` (vecino más cercano por lado: pared o mueble), `espaciosEntre` (pares que se miran de frente), `rejillaLibre` / `mayorRectLibre` / `espaciosLibres` (rectángulos libres más grandes), `cabeEnLibre` |
 | Utilidades | `r(n)` redondea a 2 decimales · `fN(n)` formatea 1 decimal con coma · `escH` escapa HTML |
 
+**Idea → diseño (lógica pura):** `interpretarIdea(texto, {esp})` → `{ok, spec, supuestos, avisos}` y `construirIdea(spec)` → `{diseno, piezas, resumen, avisos}`; `IDEA_TIPOS` (tipos de mueble con medidas y elementos típicos), `IDEA_EJEMPLOS`, `PAL_NUM`.
+- **Cómo interpreta:** normaliza el texto (minúsculas, sin tildes, coma decimal → punto), detecta el **tipo** por la palabra que aparece primero, las **medidas** con palabras clave (“120 de ancho”, “ancho 120”, “profundidad”, “largo” = ancho) o con “120 x 200 x 50” (orden ancho × alto × fondo; sin unidad, un número ≤ 4,5 se toma como metros), el **espesor** (“tablas de 1.6”, 0,5–6 cm) y los **elementos** (repisas, divisiones, tubo, puertas) por cláusulas (se parte el texto en `, ; . y e con además también más`), con números en cifras o palabras (un…doce), negaciones (“sin …”) y lado (“izquierda/derecha/cada”). “dividido en N espacios” = N−1 divisiones.
+- **Regla de los valores típicos:** si el texto **no menciona** repisas, divisiones, tubo ni puertas, se usan los típicos del tipo; si menciona **alguno**, lo no mencionado queda en 0. Si habla de izquierda/derecha y no hay división, agrega 1.
+- **Cómo arma el diseño:** costados `x=0` y `A−e`, techo y piso **entre** los costados, divisiones con `cw = (A−2e−n·e)/(n+1)`; el tubo sin lado cruza todo el ancho (la revisión lo acepta con nota de agujero), con lado o “cada” va por espacio; si hay tubo, las repisas de ese espacio se ponen **debajo de la zona para colgar** (a ≥ 105 cm del techo si el mueble es alto) y se avisa si quedan < 90 cm libres para colgar. Las repisas se reparten parejo (`gap = (libre − m·e)/(m+1)`), con separación mínima de 10 cm. Las **puertas** salen como `piezas` adicionales (`largo = alto`, `ancho = A/n − 0,4`). Escritorio/mesa = tablero + 2 costados.
+- **Garantía de calce:** todo diseño generado se probó con `revisarDiseno` (0 errores) en 14+ frases distintas; si se agrega un tipo nuevo, repetir esa prueba.
+- **Interfaz:** `dibujarIdea()` (destino “nuevo” = pestaña nueva, “reemplazar”), `ideaUndo` (deshacer de **un** nivel, busca el mueble por `uid`), chips con `IDEA_EJEMPLOS`. El texto escrito se guarda en `estado.ideaTexto`.
+- **Agregar un tipo:** una entrada en `IDEA_TIPOS` (regex, nombre, medidas y elementos típicos). **Una palabra nueva de elemento:** agregarla a la lista de sustantivos de `buscar(...)`. Los sustantivos son expresiones regulares: cuidar el plural (`divisi(?:on|ones)`, no `divisiones?`).
+
 **Vista 3D (lógica pura):** `modelo3D(d)` convierte el diseño en cajas y tubos 3D; `mallas3D(modelo, selId, colorFn, {caja})` arma los vértices (posición 3 + normal 3 + color 3) de triángulos y líneas; `m4mul`, `m4persp`, `m4look`, `rgbHex`, `VISTAS_3D` (yaw/pitch de cada botón). **Ejes:** X = izquierda→derecha, Y = hacia arriba (0 = piso, `Y = alto − y` del diseño), Z = hacia el frente (0 = atrás). Cada pieza ocupa de z = 0 hasta su `prof`; el tubo es un cilindro centrado en z = fondo/2. Las **piezas adicionales no se dibujan** (no tienen posición).
 
 ### Interfaz (dentro de `if (typeof document !== 'undefined')`)
@@ -138,7 +146,7 @@ Orden de reglas (cada una puede traer `fix` automático):
 - Cámara orbital: `yaw`, `pitch` (−10° a 89°), `zoom` (0,3–6×); la distancia se calcula con el radio de la caja que contiene todo. `preserveDrawingBuffer: true` para poder exportar PNG con `toDataURL`.
 - Si el navegador no tiene WebGL, `crearVisor3D` lanza error, se muestra un aviso y el resto de la app sigue igual (en jsdom/Node no hay WebGL: allí solo se prueba `modelo3D`/`mallas3D`).
 - Solo se dibuja si la sección no está contraída, la pestaña de cortes está visible y el canvas tiene ancho (`clientWidth > 0`).
-- **Insertar la sección “🧊 Vista 3D” movió los índices** de las secciones contraídas guardadas en `calcMuebles_ui` (efecto menor).
+- **Insertar las secciones “🧊 Vista 3D” y “💡 Contame tu idea” movió los índices** de las secciones contraídas guardadas en `calcMuebles_ui` (efecto menor).
 
 ## 5. Convenciones de dibujo
 
@@ -194,6 +202,7 @@ No hay tests en el repo; se usaron scripts temporales **fuera del repo** (p. ej.
 **Pedido por Nancy y aún sin resolver:** nada abierto. Última aclaración pendiente: *¿la división del cuarto de su hija necesita una abertura / puerta?* (hoy las puertas solo van en paredes del contorno).
 
 **Ideas (no pedidas):**
+- “Contame tu idea”: versión con **IA real** (función de Cloudflare Pages + API de un modelo de lenguaje; requiere llave y tiene costo), dibujar cajones, dos o más filas de repisas con alturas dichas (“repisa a 60 cm del piso”) y entender medidas de la habitación también.
 - Vista 3D: mostrar también la **habitación** en 3D (muebles con su altura), puertas del mueble, vista explosionada y modo “girar solo”.
 - Campo “Espesor de las tablas” del mueble: preguntar si se aplica a todas las tablas existentes (hoy solo afecta las piezas nuevas).
 - Cargar las plantillas (mesa/librero/gabinete) directamente en el diseñador.

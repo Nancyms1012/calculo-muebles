@@ -1201,6 +1201,194 @@ function m4look(e, c, u) {
 }
 const VISTAS_3D = { iso: [35, 22], frente: [0, 0], lado: [90, 0], atras: [180, 0], arriba: [0, 88] };
 
+/* ====== IDEA (texto) → DISEÑO ====== */
+// Interpreta una descripción en español ("closet de 120 de ancho, 200 de alto y 55 de fondo con 4 repisas...") con reglas
+// (no usa inteligencia artificial ni internet) y arma el diseño de frente con las mismas convenciones del diseñador.
+const PAL_NUM = { un: 1, una: 1, uno: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, once: 11, doce: 12 };
+const IDEA_TIPOS = [
+  { id: 'mesa_noche', re: /mesa\s*(de\s*)?noche|mesita|velador|nochero/, nombre: 'Mesa de noche', A: 45, H: 55, P: 40, rep: 1 },
+  { id: 'zapatera', re: /zapater/, nombre: 'Zapatera', A: 80, H: 110, P: 30, rep: 5 },
+  { id: 'perchero', re: /perchero/, nombre: 'Perchero', A: 100, H: 180, P: 40, tubo: 1, rep: 1 },
+  { id: 'closet', re: /closet|armario|ropero|guardarropa|placard/, nombre: 'Closet', A: 120, H: 200, P: 55, div: 1, tubo: 1, tuboLado: 'izq', rep: 4, repLado: 'der' },
+  { id: 'librero', re: /librero|biblioteca|libreria|estanteria|estante/, nombre: 'Librero', A: 80, H: 180, P: 30, rep: 4 },
+  { id: 'comoda', re: /comoda|cajonera/, nombre: 'Cómoda', A: 100, H: 80, P: 45, rep: 1 },
+  { id: 'tv', re: /\btv\b|television|televisor|\brack\b/, nombre: 'Mueble de TV', A: 150, H: 50, P: 40, div: 2, rep: 1 },
+  { id: 'gabinete', re: /gabinete|alacena|aparador/, nombre: 'Gabinete', A: 80, H: 90, P: 40, rep: 1, puertas: 2 },
+  { id: 'escritorio', re: /escritorio|mesa de trabajo/, nombre: 'Escritorio', A: 120, H: 75, P: 60, escritorio: true },
+  { id: 'mesa', re: /\bmesa\b/, nombre: 'Mesa', A: 120, H: 75, P: 70, escritorio: true, aviso: 'Una mesa se dibuja como un tablero con dos laterales (vista de frente). Si tiene patas, usá la plantilla “Mesa / Escritorio”.' },
+];
+const IDEA_EJEMPLOS = [
+  'Closet de 120 de ancho, 200 de alto y 55 de fondo con tubo para ropa a la izquierda y 4 repisas a la derecha',
+  'Perchero de 94 de ancho, 180 de alto y 40 de fondo con una división y un tubo',
+  'Librero de 1.20 m de ancho por 2 m de alto y 30 de fondo con 5 repisas',
+  'Mueble de TV de 150 x 50 x 40 con 2 divisiones y 1 repisa',
+  'Escritorio de 140 de largo, 75 de alto y 60 de fondo',
+  'Zapatera con 5 repisas',
+];
+
+function interpretarIdea(texto, defs) {
+  defs = defs || {};
+  const t = String(texto || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/(\d),(\d)/g, '$1.$2').replace(/×/g, ' x ').replace(/\s+/g, ' ').trim();
+  if (!t) return { ok: false, motivo: 'vacio' };
+  const avisos = [], supuestos = [];
+  let tipo = null, mejor = Infinity;
+  IDEA_TIPOS.forEach(ti => { const m = ti.re.exec(t); if (m && m.index < mejor) { mejor = m.index; tipo = ti; } });
+
+  // ---- medidas ----
+  const UN = '(mm|milimetros?|centimetros?|metros?|mts?|cm|m)';
+  const aCm = (v, u, esDim) => { v = parseFloat(v); if (!u) return esDim && v <= 4.5 ? v * 100 : v; if (/^(metros?|mts?|m)$/.test(u)) return v * 100; if (/^(mm|milimetros?)$/.test(u)) return v / 10; return v; };
+  const KW = { A: 'ancho|anchura|largo|longitud', H: 'alto|altura|alta', P: 'fondo|profundidad|profundo' };
+  const dim = {};
+  Object.keys(KW).forEach(k => {
+    const m = new RegExp(`(\\d+(?:\\.\\d+)?)\\s*${UN}?\\s*(?:de\\s+)?(?:${KW[k]})\\b`).exec(t)
+      || new RegExp(`\\b(?:${KW[k]})\\s*(?:de|:|=|es de|son|mide)?\\s*(\\d+(?:\\.\\d+)?)\\s*${UN}?`).exec(t);
+    if (m) dim[k] = aCm(m[1], m[2], true);
+  });
+  const n3 = new RegExp(`(\\d+(?:\\.\\d+)?)\\s*${UN}?\\s*(?:x|por)\\s*(\\d+(?:\\.\\d+)?)\\s*${UN}?\\s*(?:x|por)\\s*(\\d+(?:\\.\\d+)?)\\s*${UN}?`).exec(t);
+  const n2 = n3 ? null : new RegExp(`(\\d+(?:\\.\\d+)?)\\s*${UN}?\\s*(?:x|por)\\s*(\\d+(?:\\.\\d+)?)\\s*${UN}?`).exec(t);
+  let dedujo = false;
+  if (n3) { [['A', 1, 2], ['H', 3, 4], ['P', 5, 6]].forEach(([k, i, j]) => { if (dim[k] === undefined) { dim[k] = aCm(n3[i], n3[j], true); dedujo = true; } }); }
+  else if (n2) { [['A', 1, 2], ['H', 3, 4]].forEach(([k, i, j]) => { if (dim[k] === undefined) { dim[k] = aCm(n2[i], n2[j], true); dedujo = true; } }); }
+  if (dedujo) supuestos.push('Medidas escritas con “x” o “por”: las leí en el orden ancho × alto × fondo.');
+  let esp = null;
+  const me = new RegExp(`(\\d+(?:\\.\\d+)?)\\s*${UN}?\\s*(?:de\\s+)?(?:espesor|grosor|grueso)`).exec(t)
+    || new RegExp(`(?:espesor|grosor|grueso|tablas?|laminas?|melamina|madera|material)\\s*(?:de|:|=)?\\s*(\\d+(?:\\.\\d+)?)\\s*${UN}?`).exec(t);
+  if (me) { const v = aCm(me[1], me[2], false); if (v >= 0.5 && v <= 6) esp = v; }
+
+  // ---- elementos: repisas, divisiones, tubos, puertas ----
+  const NUM = '(\\d+|un|una|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce)';
+  const cant = x => /^\d+$/.test(x) ? parseInt(x, 10) : PAL_NUM[x];
+  const clausulas = t.split(/[,;.]| y | e | con | ademas | tambien | mas /).map(c => c.trim()).filter(Boolean);
+  const buscar = (sin, con, pluralDef) => {
+    const todo = [sin, con].filter(Boolean).join('|'), out = [];
+    const numRe = new RegExp(`\\b${NUM}\\s+(?:[a-z]+\\s+)?(?:${todo})\\b`), sinRe = new RegExp(`\\b(?:${sin})\\b`), negRe = new RegExp(`\\bsin\\s+(?:[a-z]+\\s+)?(?:${todo})\\b`);
+    clausulas.forEach(c => {
+      const lado = /izquierd/.test(c) ? 'izq' : /derech/.test(c) ? 'der' : /\b(cada|ambos|ambas|todos los|todas las|por lado|en los dos)\b/.test(c) ? 'cada' : undefined;
+      if (negRe.test(c)) { out.push({ n: 0, lado }); return; }
+      const nm = numRe.exec(c);
+      if (nm) { out.push({ n: cant(nm[1]), lado }); return; }
+      const sm = sinRe.exec(c);
+      if (sm) out.push({ n: /s$/.test(sm[0]) ? pluralDef : 1, lado });
+    });
+    return out;
+  };
+  let reps = buscar('repisas?|entrepanos?|baldas?', 'estantes?|nivel(?:es)?', 3);
+  let divs = buscar('divisi(?:on|ones)|divisor(?:es)?|particion(?:es)?|parantes?|separador(?:es)?', '', 2);
+  let tubos = buscar('tubos?|barras? para ropa|barras? colgadoras?|colgador(?:es)?|barra', '', 2);
+  let puertasE = buscar('puertas?', '', 2);
+  const mEsp = new RegExp(`\\b${NUM}\\s+(?:partes|espacios|secciones|compartimientos?|compartimentos?|columnas|cuerpos|modulos)\\b`).exec(t);
+  let div = divs.reduce((a, d0) => a + d0.n, 0), mencionado = reps.length + divs.length + tubos.length + puertasE.length > 0;
+  if (mEsp && cant(mEsp[1]) >= 2) { div = cant(mEsp[1]) - 1; mencionado = true; }
+  const cajones = /cajon(es)?/.test(t), otros = /respaldo|espejo|ruedas|luz led/.test(t);
+  if (cajones) avisos.push('Los cajones no se dibujan: agregalos como “piezas adicionales” (frente, lados y fondo de cada cajón).');
+  if (otros) avisos.push('Los respaldos, espejos y otros accesorios no se dibujan.');
+
+  if (!tipo && !mencionado && dim.A === undefined && dim.H === undefined && dim.P === undefined) {
+    return { ok: false, motivo: 'no-entendi' };
+  }
+  const base = tipo || { id: 'mueble', nombre: 'Mueble', A: 80, H: 180, P: 35 };
+  if (!tipo) supuestos.push('No dijiste qué mueble es: lo dibujé como un mueble con caja, techo, piso y lo que describiste.');
+  if (tipo && tipo.aviso) avisos.push(tipo.aviso);
+  const sp = { nombre: base.nombre, escritorio: !!base.escritorio, tipo: base.id };
+  const dimen = (k, nom) => { if (dim[k] !== undefined) return dim[k]; supuestos.push(`No indicaste ${nom}: usé ${base[k]} cm.`); return base[k]; };
+  sp.A = dimen('A', 'el ancho'); sp.H = dimen('H', 'el alto'); sp.P = dimen('P', 'el fondo');
+  sp.e = esp !== null ? esp : (defs.esp > 0 ? defs.esp : 1.8);
+  if (esp === null) supuestos.push(`Espesor de las tablas: ${fN(sp.e)} cm (el del diseñador). Podés decir, por ejemplo, “tablas de 1.6”.`);
+  if (sp.A < 20 || sp.A > 400) { avisos.push(`El ancho de ${fN(sp.A)} cm es raro: lo dejé en ${sp.A < 20 ? 20 : 400} cm.`); sp.A = Math.max(20, Math.min(400, sp.A)); }
+  if (sp.H < 20 || sp.H > 300) { avisos.push(`El alto de ${fN(sp.H)} cm es raro: lo dejé en ${sp.H < 20 ? 20 : 300} cm.`); sp.H = Math.max(20, Math.min(300, sp.H)); }
+  if (sp.P < 10 || sp.P > 100) { avisos.push(`El fondo de ${fN(sp.P)} cm es raro: lo dejé en ${sp.P < 10 ? 10 : 100} cm.`); sp.P = Math.max(10, Math.min(100, sp.P)); }
+
+  if (mencionado || !tipo) {
+    sp.div = div; sp.reps = reps.filter(x => x.n > 0); sp.tubos = tubos.filter(x => x.n > 0); sp.puertas = puertasE.reduce((a, x) => a + x.n, 0);
+  } else { // solo dijo qué mueble es: se usan los elementos típicos
+    sp.div = base.div || 0; sp.reps = base.rep ? [{ n: base.rep, lado: base.repLado }] : []; sp.tubos = base.tubo ? [{ n: base.tubo, lado: base.tuboLado }] : []; sp.puertas = base.puertas || 0;
+    if (sp.div || sp.reps.length || sp.tubos.length || sp.puertas) supuestos.push(`No dijiste qué lleva: usé lo típico de ${base.nombre.toLowerCase()} (${[sp.div ? sp.div + ' división' : '', sp.tubos.length ? 'tubo para ropa' : '', sp.reps.length ? sp.reps[0].n + ' repisa(s)' : '', sp.puertas ? sp.puertas + ' puertas' : ''].filter(Boolean).join(', ')}).`);
+  }
+  if (sp.div === 0 && !sp.escritorio && [...sp.reps, ...sp.tubos].some(x => x.lado === 'izq' || x.lado === 'der')) {
+    sp.div = 1; supuestos.push('Hablaste del lado izquierdo y del derecho: agregué 1 división en el centro.');
+  }
+  const maxDiv = Math.max(0, Math.floor((sp.A - 2 * sp.e) / (20 + sp.e)) - 1);
+  if (sp.div > maxDiv) { avisos.push(`Con ${fN(sp.A)} cm de ancho caben como máximo ${maxDiv} división(es) (espacios de al menos 20 cm): puse ${maxDiv}.`); sp.div = maxDiv; }
+  return { ok: true, spec: sp, supuestos, avisos };
+}
+
+// A partir de la especificación arma el diseño de frente ({ancho, alto, prof, esp, el[]}) y las piezas adicionales (puertas).
+function construirIdea(sp) {
+  const e = sp.e, A = sp.A, H = sp.H, P = sp.P, avisos = [], resumen = [];
+  const id = () => Date.now() + Math.random();
+  const el = [];
+  const pieza = (tipo, nombre, orient, largo, x, y, extra) => el.push(Object.assign({ id: id(), tipo, nombre, orient, largo: r(largo), esp: e, prof: P, x: r(x), y: r(y) }, extra || {}));
+  const titulo = `${sp.nombre}: ${fN(A)} de ancho × ${fN(H)} de alto × ${fN(P)} de fondo (cm), tablas de ${fN(e)} cm`;
+  resumen.push(titulo);
+
+  // ---- espacios (compartimientos) ----
+  let k, cw, comp;
+  if (sp.escritorio) {
+    pieza('h', 'Tablero', 'H', A, 0, 0);
+    pieza('costado', 'Costado', 'V', H - e, 0, e); pieza('costado', 'Costado', 'V', H - e, A - e, e);
+    k = 1; cw = A - 2 * e; comp = [{ x0: e, w: cw }];
+    if (sp.div) avisos.push('En un escritorio no se dibujan divisiones.');
+    if (sp.tubos.length) avisos.push('En un escritorio no se dibuja el tubo para ropa.');
+    resumen.push('Un tablero con dos laterales (vista de frente).');
+  } else {
+    pieza('costado', 'Costado', 'V', H, 0, 0); pieza('costado', 'Costado', 'V', H, A - e, 0);
+    pieza('techo', 'Techo / superior', 'H', A - 2 * e, e, 0); pieza('piso', 'Piso / inferior', 'H', A - 2 * e, e, H - e);
+    const n = sp.div; k = n + 1; cw = (A - 2 * e - n * e) / k; comp = [];
+    for (let j = 0; j < k; j++) comp.push({ x0: e + j * (cw + e), w: cw });
+    for (let j = 1; j <= n; j++) pieza('division', 'División', 'V', H - 2 * e, comp[j].x0 - e, e);
+    if (n) resumen.push(`${n} ${n > 1 ? 'divisiones' : 'división'}: ${k} espacios de ${fN(cw)} cm de ancho`);
+  }
+  const nombreEsp = j => k === 1 ? 'el espacio' : (j === 0 ? 'el espacio izquierdo' : j === k - 1 ? 'el espacio derecho' : `el espacio ${j + 1}`);
+  const en = j => k === 1 ? '' : ` en ${nombreEsp(j)}`;
+  const lista = (lado) => lado === 'izq' ? [0] : lado === 'der' ? [k - 1] : comp.map((_, j) => j);
+
+  // ---- tubos ----
+  const diam = 3, yTubo = e + 5;
+  if (!sp.escritorio) sp.tubos.forEach(tu => {
+    if (tu.lado === 'izq' || tu.lado === 'der' || tu.lado === 'cada' || (tu.n > 1 && tu.n === k && k > 1)) {
+      const js = tu.lado === 'izq' || tu.lado === 'der' ? lista(tu.lado) : comp.map((_, j) => j);
+      js.forEach(j => { for (let q = 0; q < (tu.lado === 'izq' || tu.lado === 'der' ? tu.n : 1); q++) { pieza('tubo', 'Tubo para ropa', 'H', comp[j].w, comp[j].x0, yTubo + q * 105, { esp: diam, prof: 0, tubo: true }); } comp[j].tubo = true; });
+      resumen.push(`Tubo para ropa en ${js.length > 1 ? 'cada espacio' : nombreEsp(js[0])}`);
+    } else {
+      for (let q = 0; q < tu.n; q++) pieza('tubo', 'Tubo para ropa', 'H', A - 2 * e, e, yTubo + q * 105, { esp: diam, prof: 0, tubo: true });
+      comp.forEach(c => { c.tubo = true; });
+      resumen.push(`${tu.n > 1 ? tu.n + ' tubos' : 'Tubo para ropa'}${k > 1 ? ' en todo el ancho (cruza la división: hay que hacerle un agujero; el plano de armado te dice dónde)' : ''}`);
+    }
+  });
+
+  // ---- repisas ----
+  const bajoPiso = sp.escritorio ? H : H - e;
+  comp.forEach(c => { c.nRep = 0; });
+  sp.reps.forEach(rp => { lista(rp.lado).forEach(j => { comp[j].nRep += rp.n; }); });
+  comp.forEach((c, j) => {
+    const colgar = !!c.tubo;
+    let top = sp.escritorio ? e : e;
+    if (colgar) top = (H - 2 * e) >= 150 ? e + 105 : e + 20;
+    if (colgar && bajoPiso - top < 30) top = e + 20;
+    const libre = bajoPiso - top;
+    let m = c.nRep;
+    const maxM = Math.max(0, Math.floor((libre - 10) / (10 + e)));
+    if (m > maxM) { if (m > 0) avisos.push(`En ${nombreEsp(j)} no caben ${m} repisas con una separación de al menos 10 cm: puse ${maxM}.`); m = maxM; }
+    if (m > 15) m = 15;
+    const gap = m ? (libre - m * e) / (m + 1) : 0;
+    for (let i = 1; i <= m; i++) pieza('repisa', 'Repisa', 'H', c.w, c.x0, top + i * gap + (i - 1) * e);
+    if (colgar) {
+      const finColgar = m ? top + gap : bajoPiso, libreColgar = finColgar - (yTubo + diam);
+      if (libreColgar < 90) avisos.push(`Bajo el tubo de ${nombreEsp(j)} quedan solo ${fN(libreColgar)} cm libres para colgar (para ropa larga conviene 120 cm o más). Probá con menos repisas o más alto.`);
+      else resumen.push(`Para colgar${en(j)}: ${fN(libreColgar)} cm libres bajo el tubo`);
+    }
+    if (m) resumen.push(`${m} repisa${m > 1 ? 's' : ''}${en(j)}, ${m === 1 ? 'centrada' : `separadas ${fN(gap)} cm entre sí`}`);
+  });
+
+  // ---- puertas (piezas adicionales) ----
+  const piezas = [];
+  if (sp.puertas > 0 && !sp.escritorio) {
+    piezas.push({ nombre: 'Puerta', largo: r(H), ancho: r(A / sp.puertas - 0.4), espesor: e, cant: sp.puertas });
+    resumen.push(`${sp.puertas} puerta${sp.puertas > 1 ? 's' : ''} de ${fN(H)} × ${fN(A / sp.puertas - 0.4)} cm: se agregan como “piezas adicionales” (no se ven en el dibujo)`);
+  } else if (sp.puertas > 0) avisos.push('En un escritorio no se agregan puertas.');
+  return { diseno: { ancho: A, alto: H, prof: P, esp: e, el }, piezas, resumen, avisos };
+}
+
 /* ====== INTERFAZ ====== */
 if (typeof document !== 'undefined') {
   const CLAVE = 'calcMuebles_v1';
@@ -1255,6 +1443,7 @@ if (typeof document !== 'undefined') {
     if (!(s.habActiva >= 0 && s.habActiva < s.habs.length)) s.habActiva = 0;
     if (!s.presetsHab || typeof s.presetsHab !== 'object') s.presetsHab = {};
     if (!Array.isArray(s.misPresets)) s.misPresets = [];
+    if (typeof s.ideaTexto !== 'string') s.ideaTexto = '';
     if (!s.habPaso || typeof s.habPaso !== 'object') s.habPaso = { on: false, cm: 60 };
     if (!(s.activo >= 0 && s.activo < s.muebles.length)) s.activo = 0;
     s.diseno = s.muebles[s.activo].diseno;
@@ -2648,6 +2837,68 @@ if (typeof document !== 'undefined') {
   });
   window.addEventListener('resize', pedir3D);
 
+  /* ---- Idea (texto) → diseño ---- */
+  let ideaUndo = null;
+  $('ia-ejemplos').innerHTML = IDEA_EJEMPLOS.map((x, i) => `<button class="chip" data-ej="${i}">${esc(x)}</button>`).join('');
+  $('ia-ejemplos').addEventListener('click', ev => {
+    const b = ev.target.closest('button[data-ej]'); if (!b) return;
+    $('ia-texto').value = IDEA_EJEMPLOS[+b.dataset.ej]; estado.ideaTexto = $('ia-texto').value; guardar();
+  });
+  $('ia-texto').addEventListener('input', () => { estado.ideaTexto = $('ia-texto').value; guardar(); });
+  function dibujarIdea() {
+    const texto = $('ia-texto').value.trim();
+    if (!texto) { alert('Escribí primero cómo querés el mueble.'); return; }
+    const it = interpretarIdea(texto, { esp: dis().esp });
+    if (!it.ok) {
+      $('ia-res').innerHTML = `<div class="aviso">⚠ No pude entender qué mueble querés. Contame <b>qué mueble es</b> (closet, perchero, librero, zapatera, mueble de TV, escritorio, gabinete, cómoda, mesa de noche), <b>sus medidas</b> y <b>qué lleva</b> (repisas, divisiones, tubo para ropa, puertas). Por ejemplo: <i>“${esc(IDEA_EJEMPLOS[0])}”</i>.</div>`;
+      return;
+    }
+    const g = construirIdea(it.spec);
+    sincronizar();
+    const prev = estado.activo;
+    if ($('ia-destino').value === 'nuevo') {
+      const uid = Date.now() + Math.random();
+      estado.muebles.push({ nombre: it.spec.nombre, diseno: g.diseno, piezas: g.piezas, uid, incluir: true });
+      ideaUndo = { tipo: 'nuevo', prev, uid };
+      irAMueble(estado.muebles.length - 1);
+    } else {
+      ideaUndo = { tipo: 'reemplazo', mi: prev, uid: estado.muebles[prev].uid, diseno: JSON.parse(JSON.stringify(estado.diseno)), piezas: JSON.parse(JSON.stringify(estado.piezas)), nombre: estado.muebles[prev].nombre };
+      estado.diseno = g.diseno; estado.piezas = g.piezas;
+      if (/^Mueble \d+/.test(estado.muebles[prev].nombre)) estado.muebles[prev].nombre = it.spec.nombre;
+      irAMueble(prev);
+    }
+    const li = a => a.map(x => `<li>${esc(x)}</li>`).join('');
+    $('ia-res').innerHTML = `<div class="ok-box"><b>✔ Listo, lo dibujé. Esto es lo que entendí:</b><ul>${li(g.resumen)}</ul></div>`
+      + it.supuestos.map(x => `<div class="aviso nota">ℹ ${esc(x)}</div>`).join('')
+      + it.avisos.concat(g.avisos).map(x => `<div class="aviso warn">⚠ ${esc(x)}</div>`).join('')
+      + `<div class="no-print"><button class="primary" data-ia="ver">✏ Ver en el Diseñador</button> <button class="primary" data-ia="3d">🧊 Ver en 3D</button> <button data-ia="undo">↩ Deshacer</button></div>
+         <p class="hint">Ahora podés ajustar cualquier pieza como en un diseño normal. Si algo no es lo que querías, cambiá la frase y tocá “Dibujar” de nuevo.</p>`;
+    pedir3D();
+  }
+  $('ia-dibujar').addEventListener('click', dibujarIdea);
+  $('ia-res').addEventListener('click', ev => {
+    const b = ev.target.closest('button[data-ia]'); if (!b) return;
+    if (b.dataset.ia === 'ver') { expandir($('d-canvas').closest('section')); $('d-leyenda').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+    else if (b.dataset.ia === '3d') { expandir($('v3d-sec')); pedir3D(); $('v3d-sec').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+    else if (b.dataset.ia === 'undo' && ideaUndo) {
+      const u = ideaUndo; ideaUndo = null; sincronizar();
+      const idx = estado.muebles.findIndex(m => m.uid === u.uid);
+      if (idx < 0) { $('ia-res').innerHTML = '<p class="hint">Ese mueble ya no está, así que no hay nada que deshacer.</p>'; return; }
+      if (u.tipo === 'nuevo') {
+        if (estado.muebles.length < 2) { $('ia-res').innerHTML = '<p class="hint">Es el único mueble: no se puede quitar.</p>'; return; }
+        irAMueble(idx === 0 ? 1 : 0); // sale del mueble nuevo antes de borrarlo
+        estado.muebles.splice(idx, 1);
+        estado.activo = Math.max(0, Math.min(u.prev, estado.muebles.length - 1));
+        estado.diseno = estado.muebles[estado.activo].diseno; estado.piezas = estado.muebles[estado.activo].piezas;
+      } else {
+        irAMueble(idx);
+        estado.diseno = u.diseno; estado.piezas = u.piezas; estado.muebles[idx].nombre = u.nombre; sincronizar();
+      }
+      guardar(); iniciar();
+      $('ia-res').innerHTML = '<p class="hint">↩ Listo, volví al diseño anterior.</p>';
+    }
+  });
+
   /* ---- Secciones contraíbles ---- */
   const CLAVE_UI = 'calcMuebles_ui';
   function cargarUI() { try { return JSON.parse(localStorage.getItem(CLAVE_UI)) || {}; } catch (e) { return {}; } }
@@ -2695,6 +2946,7 @@ if (typeof document !== 'undefined') {
   function iniciar() {
     pintarMuebles();
     $('notas').value = estado.notas || '';
+    $('ia-texto').value = estado.ideaTexto || ''; $('ia-destino').value = dis().el.length ? 'nuevo' : 'reemplazar';
     $('d-ancho').value = dis().ancho; $('d-alto').value = dis().alto; $('d-prof').value = dis().prof; $('d-esp').value = dis().esp;
     pintarTablaDiseno(); pintarCanvas();
     $('kerf').value = estado.kerf;
@@ -2713,4 +2965,4 @@ if (typeof document !== 'undefined') {
   pedir3D();
 }
 
-if (typeof module !== 'undefined') module.exports = { modelo3D, mallas3D, rgbHex, m4mul, m4persp, m4look, esL, ajustarL, areaItem, puntosL, partesHab, partesObst, distLibresItem, numerosDeDiseno, LADOS, frenteVisual, frenteLocalDesdeVisual, obstaculosHab, distLibres, espaciosEntre, espaciosLibres, cabeEnLibre, geomHab, rectDentro, distParedes, ubicarPuerta, cerrarParedes, paredesRect, esRectangular, PRESETS_HAB, nuevaHab, rectHab, revisarHabitacion, posicionLibre, snapMove, revisarDiseno, calcularPlano, svgPlano, retazosDe, colorDe, calcularPlan, PLANTILLAS, piezasDesdeDiseno, materialesDesdeDiseno };
+if (typeof module !== 'undefined') module.exports = { interpretarIdea, construirIdea, IDEA_EJEMPLOS, modelo3D, mallas3D, rgbHex, m4mul, m4persp, m4look, esL, ajustarL, areaItem, puntosL, partesHab, partesObst, distLibresItem, numerosDeDiseno, LADOS, frenteVisual, frenteLocalDesdeVisual, obstaculosHab, distLibres, espaciosEntre, espaciosLibres, cabeEnLibre, geomHab, rectDentro, distParedes, ubicarPuerta, cerrarParedes, paredesRect, esRectangular, PRESETS_HAB, nuevaHab, rectHab, revisarHabitacion, posicionLibre, snapMove, revisarDiseno, calcularPlano, svgPlano, retazosDe, colorDe, calcularPlan, PLANTILLAS, piezasDesdeDiseno, materialesDesdeDiseno };
