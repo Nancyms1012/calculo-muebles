@@ -158,4 +158,6 @@ Respuestas de Nancy: (1) puertas **delante con bisagras**; (2) cajones con **cor
 
 - **Deshacer / Rehacer** (pedido de Nancy): botones ↩ ↪ en el Diseñador y Ctrl+Z / Ctrl+Y. Historial por mueble en memoria (`historiales`, se pierde al cerrar o recargar la página), guarda el diseño completo y las piezas adicionales; hasta 60 pasos; varias teclas seguidas en un campo cuentan como un paso. No cubre eliminar un mueble entero ni cambios en Habitación.
 
+- **Puertas de distintos tamaños** (pedido de Nancy): “Poner puertas” (1–6) crea puertas iguales y reemplaza las que haya; “➕ Agregar una puerta” suma una más sin tocar las demás (sin límite) y la tabla permite editar ancho, alto, Izq., Arriba y bisagra de cada una; ⧉ duplica una puerta.
+
 **Otras pendientes menores:** ver `HANDOFF.md` §9 (ideas) y la pregunta antigua: *¿la división del cuarto de su hija necesita una abertura o puerta?* (hoy las puertas solo van en las paredes del contorno).

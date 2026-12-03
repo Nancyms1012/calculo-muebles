@@ -2206,7 +2206,7 @@ if (typeof document !== 'undefined') {
     if (prev && +prev < esps.length) sel.value = prev;
     $('ca-holg').value = holguraDe(d);
     $('pu-n').value = d.puertas.length ? String(Math.min(6, d.puertas.length)) : $('pu-n').value;
-    $('pu-tabla').tBodies[0].innerHTML = d.puertas.map((q, i) => `<tr><td><b>P${i + 1}</b></td>${['w', 'h', 'x', 'y'].map(k => `<td><input type="number" step="0.5" min="0" data-pu="${i}" data-k="${k}" value="${q[k]}"></td>`).join('')}<td><select data-pu="${i}" data-k="bisagra"><option value="izq"${q.bisagra !== 'der' ? ' selected' : ''}>Izquierda</option><option value="der"${q.bisagra === 'der' ? ' selected' : ''}>Derecha</option></select></td><td><button class="danger" data-pudel="${i}" title="Quitar esta puerta">🗑</button></td></tr>`).join('');
+    $('pu-tabla').tBodies[0].innerHTML = d.puertas.map((q, i) => `<tr><td><b>P${i + 1}</b></td>${['w', 'h', 'x', 'y'].map(k => `<td><input type="number" step="0.5" min="0" data-pu="${i}" data-k="${k}" value="${q[k]}"></td>`).join('')}<td><select data-pu="${i}" data-k="bisagra"><option value="izq"${q.bisagra !== 'der' ? ' selected' : ''}>Izquierda</option><option value="der"${q.bisagra === 'der' ? ' selected' : ''}>Derecha</option></select></td><td><button data-pudup="${i}" title="Duplicar esta puerta">⧉</button><button class="danger" data-pudel="${i}" title="Quitar esta puerta">🗑</button></td></tr>`).join('');
     $('ca-tabla').tBodies[0].innerHTML = d.cajones.map((q, i) => `<tr><td><b>C${i + 1}</b></td>${['w', 'h', 'x', 'y'].map(k => `<td><input type="number" step="0.5" min="0" data-ca="${i}" data-k="${k}" value="${q[k]}"></td>`).join('')}<td><input type="number" step="5" min="10" data-ca="${i}" data-k="prof" value="${q.prof}"></td><td><button class="danger" data-cadel="${i}" title="Quitar este cajón">🗑</button></td></tr>`).join('');
     $('rg-tabla').tBodies[0].innerHTML = d.reglas.map((q, i) => `<tr><td><b>R${i + 1}</b></td>${['w', 'h', 'esp', 'x', 'y'].map(k => `<td><input type="number" step="0.5" min="0" data-rg="${i}" data-k="${k}" value="${q[k]}"></td>`).join('')}<td><button class="danger" data-rgdel="${i}" title="Quitar esta regla">🗑</button></td></tr>`).join('');
     $('rg-tabla-wrap').hidden = !d.reglas.length;
@@ -2334,6 +2334,17 @@ if (typeof document !== 'undefined') {
     if (d.puertas.length && !confirm('Ya hay puertas: se reemplazan por las nuevas. ¿Continuar?')) return;
     d.puertas = puertasPorDelante(d.ancho, d.alto, n, d.esp); guardar(); pintarTablaDiseno(); pintarCanvas();
   });
+  // Agrega UNA puerta más (sin tocar las que ya hay), para puertas de distintos tamaños. Parte de la medida de la última.
+  function nuevaPuerta(d, base) {
+    const e = +d.esp || 2, A = +d.ancho;
+    if (!base) base = d.puertas[d.puertas.length - 1] || puertasPorDelante(A, d.alto, 1, e)[0];
+    const p = { x: r(+base.x + +base.w + 0.2), y: +base.y, w: +base.w, h: +base.h, esp: +base.esp > 0 ? +base.esp : e, bisagra: 'izq' };
+    if (p.x + p.w > A + 0.05) p.x = r(Math.max(0.2, A - p.w - 0.2));
+    return p;
+  }
+  $('pu-add').addEventListener('click', () => {
+    const d = dis(); d.puertas.push(nuevaPuerta(d)); guardar(); pintarTablaDiseno(); pintarCanvas();
+  });
   $('pu-quitar').addEventListener('click', () => { dis().puertas = []; guardar(); pintarTablaDiseno(); pintarCanvas(); });
   $('ca-quitar').addEventListener('click', () => {
     if (dis().cajones.length && !confirm('¿Quitar todos los cajones?')) return;
@@ -2377,6 +2388,7 @@ if (typeof document !== 'undefined') {
   });
   document.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.pudup !== undefined) { const d = dis(); d.puertas.push(nuevaPuerta(d, d.puertas[+b.dataset.pudup])); guardar(); pintarTablaDiseno(); pintarCanvas(); }
     if (b.dataset.pudel !== undefined) { dis().puertas.splice(+b.dataset.pudel, 1); guardar(); pintarTablaDiseno(); pintarCanvas(); }
     if (b.dataset.rgdel !== undefined) { dis().reglas.splice(+b.dataset.rgdel, 1); guardar(); pintarTablaDiseno(); pintarCanvas(); }
     if (b.dataset.cadel !== undefined) { dis().cajones.splice(+b.dataset.cadel, 1); guardar(); pintarTablaDiseno(); pintarCanvas(); }
