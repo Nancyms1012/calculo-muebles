@@ -273,6 +273,7 @@ const COLORES = [
   ['Tubo para ropa', /tubo/, '#a9b2ba'],
   ['Puerta', /puerta/, '#e8c07d'],
   ['Cajón', /cajon/, '#7fd1a8'],
+  ['Regla (zócalo)', /regla|zocalo/, '#d9a066'],
 ];
 const COLORES_OTROS = ['#e6c84a', '#4fc3c9', '#c98f6b', '#b5d65a', '#e58fd1', '#8aa0e8'];
 function colorDe(nombre) {
@@ -1161,6 +1162,7 @@ function piezasPuertasCajones(d) {
     const q = m.get(k); q.cant += cant; for (let i = 0; i < cant; i++) q.nums.push(code);
   };
   (d.puertas || []).forEach((p, i) => put('Puerta', r(p.h), r(p.w), r(p.esp > 0 ? p.esp : e), 1, 'P' + (i + 1)));
+  (d.reglas || []).forEach((g, i) => put('Regla', r(g.w), r(g.h), r(g.esp > 0 ? g.esp : e), 1, 'R' + (i + 1)));
   (d.cajones || []).forEach((c, i) => {
     const g = geomCajon(c, e, holg), code = 'C' + (i + 1);
     put('Cajón frente', g.frente.largo, g.frente.ancho, r(e), 1, code);
@@ -1208,11 +1210,19 @@ function espaciosDiseno(d) {
   });
   return cortes.map(c => Object.assign(c, { yTop: r(yTop), yBot: r(yBot) }));
 }
+// Regla (zócalo): solo tiene ancho y alto (no fondo). Tapa el hueco entre la parte de abajo del piso del mueble y el piso de la casa.
+function reglaPorDefecto(d) {
+  const e = +d.esp || 2, A = +d.ancho, Hh = +d.alto, esps = espaciosDiseno(d);
+  const x0 = esps.length ? Math.min(...esps.map(s => s.x0)) : 0, x1 = esps.length ? Math.max(...esps.map(s => s.x1)) : A;
+  const piso = (d.el || []).filter(x => !x.tubo && x.orient !== 'V' && /piso|inferior|base/.test(String(x.nombre).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')) && +x.y + +x.esp >= Hh * 0.5).sort((p, q) => q.y - p.y)[0];
+  const base = piso ? +piso.y + +piso.esp : Hh;
+  return { x: r(x0), y: r(base), w: r(x1 - x0), h: r(Hh - base), esp: e, hueco: Hh - base > 0.5 };
+}
 // Revisa puertas y cajones. Devuelve [{nivel:'error'|'aviso', texto}]
 function revisarPuertasCajones(d) {
   const out = [], E = 0.05, A = +d.ancho, Hh = +d.alto, P = +d.prof, e = +d.esp || 2, holg = holguraDe(d);
-  const pu = d.puertas || [], ca = d.cajones || [];
-  if (!pu.length && !ca.length) return out;
+  const pu = d.puertas || [], ca = d.cajones || [], rg = d.reglas || [];
+  if (!pu.length && !ca.length && !rg.length) return out;
   const pl = d.el && d.el.length ? calcularPlano(d) : { el: [] };
   const ov = (a, b) => ({ ox: Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), oy: Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) });
   const rc = x => ({ x: +x.x, y: +x.y, w: +x.w, h: +x.h });
@@ -1233,6 +1243,15 @@ function revisarPuertasCajones(d) {
       if (o.ox > E && o.oy > E) out.push({ nivel: 'error', texto: `Los cajones ${cod} y C${j + 1} se montan ${fN(o.ox)} × ${fN(o.oy)} cm.` });
     });
     if (R.w >= 20 && geomCajon(c, e, holg).anchoCaja - 2 * e < 5) out.push({ nivel: 'aviso', texto: `Cajón ${cod}: queda muy angosto por dentro.` });
+  });
+  rg.forEach((g, i) => {
+    const cod = `R${i + 1}`, R = rc(g);
+    if (R.w < 1 || R.h < 1) out.push({ nivel: 'error', texto: `Regla ${cod}: tiene medidas en cero. Ponele ancho y alto.` });
+    if (R.x < -E || R.y < -E || R.x + R.w > A + E || R.y + R.h > Hh + E) out.push({ nivel: 'error', texto: `Regla ${cod} se sale del mueble (${fN(A)} × ${fN(Hh)} cm).` });
+    pl.el.forEach(x => {
+      const o = ov(R, { x: x.x, y: x.y, w: x.x2 - x.x, h: x.y2 - x.y });
+      if (o.ox > E && o.oy > E) out.push({ nivel: 'error', texto: `Regla ${cod} choca con la pieza ${x.n}. ${x.nombre} (se montan ${fN(o.ox)} × ${fN(o.oy)} cm). La regla va en el hueco libre bajo el piso, entre los costados.` });
+    });
   });
   pu.forEach((p, i) => {
     const cod = `P${i + 1}`, R = rc(p);
@@ -1256,7 +1275,7 @@ function revisarPuertasCajones(d) {
 function modelo3D(d, ab) {
   ab = ab || {};
   const A = +d.ancho || 0, Hh = +d.alto || 0, P = +d.prof || 0, esp0 = +d.esp || 2;
-  const cajas = [], tubos = [], puertas = [], cajones = [];
+  const cajas = [], tubos = [], puertas = [], cajones = [], reglas = [];
   (d.el || []).forEach(e => {
     const x0 = +e.x, esp = +e.esp, largo = +e.largo;
     if (e.tubo) {
@@ -1274,6 +1293,8 @@ function modelo3D(d, ab) {
     puertas.push({ i, nombre: 'Puerta', x0, x1, y0, y1, z0: P, z1: P + e, izq, px: izq ? x0 : x1,
       tirador: { x0: tx, x1: tx + 2, y0: Math.max(y0 + 1, ty - 7), y1: Math.min(y1 - 1, ty + 7), z0: P + e, z1: P + e + 1.5 } });
   });
+  // reglas (zócalo): a ras del frente, entre el piso del mueble y el piso de la casa
+  (d.reglas || []).forEach((g, i) => { const e = +g.esp > 0 ? +g.esp : esp0; reglas.push({ i, nombre: 'Regla', x0: +g.x, x1: +g.x + +g.w, y0: Hh - (+g.y + +g.h), y1: Hh - +g.y, z0: P - e, z1: P }); });
   // cajones: frente a ras del frente del mueble, caja hacia atrás sobre las correderas
   const holg = holguraDe(d);
   (d.cajones || []).forEach((c, i) => {
@@ -1296,11 +1317,12 @@ function modelo3D(d, ab) {
   tubos.forEach(t => { xs.push(t.x0, t.x1); ys.push(t.cy - t.r, t.cy + t.r); zs.push(t.cz - t.r, t.cz + t.r); });
   puertas.forEach(p => { xs.push(p.x0, p.x1); ys.push(p.y0, p.y1); zs.push(p.z0, p.z1 + 1.5); });
   cajones.forEach(c => c.partes.forEach(q => { xs.push(q.x0, q.x1); ys.push(q.y0, q.y1); zs.push(q.z0, q.z1); }));
+  reglas.forEach(g => { xs.push(g.x0, g.x1); ys.push(g.y0, g.y1); zs.push(g.z0, g.z1); });
   const pT = ab.p || 0, cT = ab.c || 0;
   if (puertas.length && pT > 0) zs.push(P + pT * Math.max(...puertas.map(p => p.x1 - p.x0)));
   if (cajones.length && cT > 0) zs.push(P + cT * 0.65 * Math.max(...cajones.map(c => c.prof)));
   const b = { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys), z0: Math.min(...zs), z1: Math.max(...zs) };
-  return { A, Hh, P, cajas, tubos, puertas, cajones, pT, cT, b };
+  return { A, Hh, P, cajas, tubos, puertas, cajones, reglas, pT, cT, b };
 }
 function rgbHex(h) {
   const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(String(h || ''));
@@ -1339,6 +1361,7 @@ function mallas3D(m, selId, colorFn, opts) {
     [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]].forEach(([a, b]) => linea(P[a], P[b], ec));
   };
   m.cajas.forEach(c => caja(c, rgbHex(fc(c.nombre)), c.id === selId ? rojo : tinta));
+  (m.reglas || []).forEach(g => caja(g, rgbHex(fc('Regla')), tinta));
   // cajones (se deslizan hacia el frente) y puertas (giran sobre su bisagra)
   const gris = [0.25, 0.25, 0.27];
   (m.cajones || []).forEach(c => {
@@ -1643,7 +1666,7 @@ if (typeof document !== 'undefined') {
       diseno: nuevoDiseno(),
     };
   }
-  function nuevoDiseno() { return { ancho: 80, alto: 180, prof: 30, esp: 2, el: [], puertas: [], cajones: [], holgura: HOLG_DEF }; }
+  function nuevoDiseno() { return { ancho: 80, alto: 180, prof: 30, esp: 2, el: [], puertas: [], cajones: [], reglas: [], holgura: HOLG_DEF }; }
   function migrar(s) {
     if (!Array.isArray(s.muebles) || !s.muebles.length) {
       s.muebles = [{ nombre: 'Mueble 1', diseno: s.diseno || nuevoDiseno(), piezas: s.piezas || [] }];
@@ -1655,6 +1678,7 @@ if (typeof document !== 'undefined') {
       if (!m.diseno.el) m.diseno.el = [];
       if (!Array.isArray(m.diseno.puertas)) m.diseno.puertas = [];
       if (!Array.isArray(m.diseno.cajones)) m.diseno.cajones = [];
+      if (!Array.isArray(m.diseno.reglas)) m.diseno.reglas = [];
       if (!(m.diseno.holgura >= 0)) m.diseno.holgura = HOLG_DEF;
       if (!m.diseno.prof) m.diseno.prof = 30;
       if (!m.diseno.esp) m.diseno.esp = 2;
@@ -2034,7 +2058,7 @@ if (typeof document !== 'undefined') {
   /* ---- Diseñador ---- */
   const NS = 'http://www.w3.org/2000/svg';
   let selId = null, arrastre = null;
-  function dis() { if (!estado.diseno) estado.diseno = nuevoDiseno(); if (!estado.diseno.puertas) estado.diseno.puertas = []; if (!estado.diseno.cajones) estado.diseno.cajones = []; if (!(estado.diseno.holgura >= 0)) estado.diseno.holgura = HOLG_DEF; if (!estado.diseno.prof) estado.diseno.prof = 30; if (!estado.diseno.esp) estado.diseno.esp = 2; return estado.diseno; }
+  function dis() { if (!estado.diseno) estado.diseno = nuevoDiseno(); if (!estado.diseno.puertas) estado.diseno.puertas = []; if (!estado.diseno.cajones) estado.diseno.cajones = []; if (!estado.diseno.reglas) estado.diseno.reglas = []; if (!(estado.diseno.holgura >= 0)) estado.diseno.holgura = HOLG_DEF; if (!estado.diseno.prof) estado.diseno.prof = 30; if (!estado.diseno.esp) estado.diseno.esp = 2; return estado.diseno; }
   function rectDe(e) { return e.orient === 'V' ? { w: e.esp, h: e.largo } : { w: e.largo, h: e.esp }; }
 
   function pintarCanvas() {
@@ -2062,6 +2086,10 @@ if (typeof document !== 'undefined') {
       }
     });
     if ($('pc-ver') && $('pc-ver').checked) {
+      (d.reglas || []).forEach((q, i) => {
+        g += `<g pointer-events="none"><rect x="${q.x}" y="${q.y}" width="${q.w}" height="${q.h}" fill="#d9a066" fill-opacity=".6" stroke="#8a5a1a" stroke-width=".35"/>
+          <text x="${+q.x + +q.w / 2}" y="${+q.y + +q.h / 2}" font-size="${Math.min(fs * 0.7, Math.max(1, q.h * 0.8))}" text-anchor="middle" dominant-baseline="middle" fill="#4a2f0a" stroke="#fff" stroke-width="${fs * 0.12}" paint-order="stroke">R${i + 1} ${fN(q.w)}×${fN(q.h)}</text></g>`;
+      });
       (d.cajones || []).forEach((c, i) => {
         const hy = +c.y + +c.h / 2;
         g += `<g pointer-events="none"><rect x="${c.x + 0.2}" y="${c.y + 0.2}" width="${Math.max(0, c.w - 0.4)}" height="${Math.max(0, c.h - 0.4)}" fill="#7fd1a8" fill-opacity=".5" stroke="#2a7d57" stroke-width=".35"/>
@@ -2161,9 +2189,11 @@ if (typeof document !== 'undefined') {
     $('pu-n').value = d.puertas.length ? String(Math.min(6, d.puertas.length)) : $('pu-n').value;
     $('pu-tabla').tBodies[0].innerHTML = d.puertas.map((q, i) => `<tr><td><b>P${i + 1}</b></td>${['w', 'h', 'x', 'y'].map(k => `<td><input type="number" step="0.5" min="0" data-pu="${i}" data-k="${k}" value="${q[k]}"></td>`).join('')}<td><select data-pu="${i}" data-k="bisagra"><option value="izq"${q.bisagra !== 'der' ? ' selected' : ''}>Izquierda</option><option value="der"${q.bisagra === 'der' ? ' selected' : ''}>Derecha</option></select></td><td><button class="danger" data-pudel="${i}" title="Quitar esta puerta">🗑</button></td></tr>`).join('');
     $('ca-tabla').tBodies[0].innerHTML = d.cajones.map((q, i) => `<tr><td><b>C${i + 1}</b></td>${['w', 'h', 'x', 'y'].map(k => `<td><input type="number" step="0.5" min="0" data-ca="${i}" data-k="${k}" value="${q[k]}"></td>`).join('')}<td><input type="number" step="5" min="10" data-ca="${i}" data-k="prof" value="${q.prof}"></td><td><button class="danger" data-cadel="${i}" title="Quitar este cajón">🗑</button></td></tr>`).join('');
+    $('rg-tabla').tBodies[0].innerHTML = d.reglas.map((q, i) => `<tr><td><b>R${i + 1}</b></td>${['w', 'h', 'esp', 'x', 'y'].map(k => `<td><input type="number" step="0.5" min="0" data-rg="${i}" data-k="${k}" value="${q[k]}"></td>`).join('')}<td><button class="danger" data-rgdel="${i}" title="Quitar esta regla">🗑</button></td></tr>`).join('');
+    $('rg-tabla-wrap').hidden = !d.reglas.length;
     $('pu-tabla-wrap').hidden = !d.puertas.length; $('ca-tabla-wrap').hidden = !d.cajones.length;
-    $('pc-resumen').innerHTML = (d.puertas.length || d.cajones.length)
-      ? `<b>${d.puertas.length} puerta(s) y ${d.cajones.length} cajón(es).</b> ` + herrajesPuertasCajones(d).map(h => `${h.cant} × ${esc(h.nombre)}`).join(' · ') : 'Todavía no hay puertas ni cajones.';
+    $('pc-resumen').innerHTML = (d.puertas.length || d.cajones.length || d.reglas.length)
+      ? `<b>${d.puertas.length} puerta(s), ${d.cajones.length} cajón(es) y ${d.reglas.length} regla(s).</b> ` + herrajesPuertasCajones(d).map(h => `${h.cant} × ${esc(h.nombre)}`).join(' · ') : 'Todavía no hay puertas, cajones ni reglas.';
     $('v3d-puertas').hidden = !d.puertas.length; $('v3d-cajones').hidden = !d.cajones.length;
   }
   function nuevoEl(tipo) {
@@ -2212,6 +2242,7 @@ if (typeof document !== 'undefined') {
     d.el.forEach(clampEl);
     corregirTodo(estado.activo);
     (d.puertas || []).forEach(p => { p.esp = e; });
+    (d.reglas || []).forEach(p => { p.esp = e; });
     const esp1 = espaciosDiseno(d);   // los cajones siguen pegados a su espacio y apoyados en el piso
     if (esp1.length === esp0.length) (d.cajones || []).forEach((c, k) => {
       const i = cajonIdx[k]; if (i < 0) return;
@@ -2250,7 +2281,7 @@ if (typeof document !== 'undefined') {
     if (vistaActual === 'cortes' && (ev.key === 'Delete' || ev.key === 'Backspace') && selId && !/INPUT|SELECT|TEXTAREA/.test(ev.target.tagName)) borrarSelDiseno();
   });
   $('d-limpiar').addEventListener('click', () => {
-    if (confirm('¿Borrar todo el diseño (tablas, puertas y cajones)?')) { dis().el = []; dis().puertas = []; dis().cajones = []; selId = null; guardar(); pintarTablaDiseno(); pintarCanvas(); }
+    if (confirm('¿Borrar todo el diseño (tablas, puertas y cajones)?')) { dis().el = []; dis().puertas = []; dis().cajones = []; dis().reglas = []; selId = null; guardar(); pintarTablaDiseno(); pintarCanvas(); }
   });
   /* ---- Puertas y cajones ---- */
   $('pu-poner').addEventListener('click', () => {
@@ -2281,11 +2312,19 @@ if (typeof document !== 'undefined') {
     d.cajones.sort((a, b) => a.x - b.x || a.y - b.y);
     guardar(); pintarTablaDiseno(); pintarCanvas();
   });
+  $('rg-poner').addEventListener('click', () => {
+    const d = dis(), g = reglaPorDefecto(d);
+    if (!g.hueco) { alert('El piso del mueble está pegado abajo, así que no queda espacio para una regla debajo. Primero subí el piso (columna “Arriba” de la lista de tablas) el alto que querés dejar, por ejemplo 8 cm, y volvé a tocar “Agregar regla”. También podés agregarla y escribir sus medidas a mano.'); }
+    const { hueco, ...reg } = g;
+    if (!hueco) { reg.h = 8; reg.y = r(d.alto - 8); }
+    d.reglas.push(reg); guardar(); pintarTablaDiseno(); pintarCanvas();
+  });
+  $('rg-quitar').addEventListener('click', () => { dis().reglas = []; guardar(); pintarTablaDiseno(); pintarCanvas(); });
   $('pc-ver').addEventListener('change', pintarCanvas);
   document.addEventListener('input', e => {
     const t = e.target;
-    if (t.dataset && (t.dataset.pu !== undefined || t.dataset.ca !== undefined)) {
-      const arr = t.dataset.pu !== undefined ? dis().puertas : dis().cajones, q = arr[+(t.dataset.pu !== undefined ? t.dataset.pu : t.dataset.ca)], k = t.dataset.k;
+    if (t.dataset && (t.dataset.pu !== undefined || t.dataset.ca !== undefined || t.dataset.rg !== undefined)) {
+      const arr = t.dataset.pu !== undefined ? dis().puertas : t.dataset.rg !== undefined ? dis().reglas : dis().cajones, q = arr[+(t.dataset.pu !== undefined ? t.dataset.pu : t.dataset.rg !== undefined ? t.dataset.rg : t.dataset.ca)], k = t.dataset.k;
       if (!q) return;
       q[k] = k === 'bisagra' ? t.value : (parseFloat(t.value) || 0);
       guardar(); pintarCanvas();
@@ -2294,6 +2333,7 @@ if (typeof document !== 'undefined') {
   document.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.pudel !== undefined) { dis().puertas.splice(+b.dataset.pudel, 1); guardar(); pintarTablaDiseno(); pintarCanvas(); }
+    if (b.dataset.rgdel !== undefined) { dis().reglas.splice(+b.dataset.rgdel, 1); guardar(); pintarTablaDiseno(); pintarCanvas(); }
     if (b.dataset.cadel !== undefined) { dis().cajones.splice(+b.dataset.cadel, 1); guardar(); pintarTablaDiseno(); pintarCanvas(); }
   });
   document.addEventListener('input', e => {
@@ -2442,14 +2482,15 @@ if (typeof document !== 'undefined') {
 
   /* ---- Plano de armado ---- */
   function tablaPuertasCajones(d) {
-    if (!(d.puertas || []).length && !(d.cajones || []).length) return '';
+    if (!(d.puertas || []).length && !(d.cajones || []).length && !(d.reglas || []).length) return '';
     const e = +d.esp || 2, holg = holguraDe(d);
     const fp = (d.puertas || []).map((p, i) => `<tr><td><b>P${i + 1}</b></td><td><i class="sw" style="background:${colorDe('Puerta')}"></i>Puerta</td><td>${fN(p.h)} × ${fN(p.w)} × ${fN(+p.esp > 0 ? +p.esp : e)}</td><td>Por delante, a ${fN(p.x)} cm del lado izquierdo y ${fN(p.y)} cm desde arriba. Bisagras a la ${p.bisagra === 'der' ? 'derecha' : 'izquierda'} (${bisagrasDe(+p.h)} bisagras).</td></tr>`).join('');
+    const fr = (d.reglas || []).map((g, i) => `<tr><td><b>R${i + 1}</b></td><td><i class="sw" style="background:${colorDe('Regla')}"></i>Regla (zócalo)</td><td>${fN(g.w)} × ${fN(g.h)} × ${fN(+g.esp > 0 ? +g.esp : e)}</td><td>Por delante, a ${fN(g.x)} cm del lado izquierdo y ${fN(g.y)} cm desde arriba (tapa de la parte de abajo del piso del mueble hasta el piso de la casa).</td></tr>`).join('');
     const fc = (d.cajones || []).map((c, i) => {
       const g = geomCajon(c, e, holg);
       return `<tr><td><b>C${i + 1}</b></td><td><i class="sw" style="background:${colorDe('Cajón')}"></i>Cajón</td><td>Abertura ${fN(c.w)} × ${fN(c.h)} cm, corredera de ${fN(c.prof)} cm</td><td>A ${fN(c.x)} cm del lado izquierdo y ${fN(c.y)} cm desde arriba. Piezas: frente ${fN(g.frente.largo)}×${fN(g.frente.ancho)} · 2 lados ${fN(g.lado.largo)}×${fN(g.lado.ancho)} · trasera ${fN(g.trasera.largo)}×${fN(g.trasera.ancho)} · fondo ${fN(g.fondo.largo)}×${fN(g.fondo.ancho)} (todas de ${fN(e)} cm de espesor). Cada corredera ocupa ${fN(holg)} cm por lado: la caja mide ${fN(g.anchoCaja)} cm de ancho por fuera.</td></tr>`;
     }).join('');
-    return `<p><b>Puertas y cajones</b> (los códigos P y C son los mismos de la lista de cortes):</p><div class="table-wrap"><table class="cortes"><thead><tr><th>#</th><th>Pieza</th><th>Medidas (largo × ancho × espesor, cm)</th><th>Dónde va</th></tr></thead><tbody>${fp}${fc}</tbody></table></div>`;
+    return `<p><b>Puertas, reglas y cajones</b> (los códigos P, R y C son los mismos de la lista de cortes):</p><div class="table-wrap"><table class="cortes"><thead><tr><th>#</th><th>Pieza</th><th>Medidas (largo × ancho × espesor, cm)</th><th>Dónde va</th></tr></thead><tbody>${fp}${fr}${fc}</tbody></table></div>`;
   }
   function generarPlano() {
     const idx = indicesVista('plano-modo');
@@ -3294,11 +3335,11 @@ if (typeof document !== 'undefined') {
     if (!sec || !cv || sec.classList.contains('colapsada') || $('vista-cortes').hidden || !cv.clientWidth) return;
     if (!visor3D && !visor3DFallo) { try { visor3D = crearVisor3D(cv); } catch (e) { visor3DFallo = true; } }
     if (visor3DFallo) { $('v3d-msg').innerHTML = '<div class="aviso">⚠ Este navegador no permite gráficos 3D (WebGL). Probá con Chrome, Safari o Firefox actualizados.</div>'; return; }
-    const d = dis(), m = modelo3D(d, { p: anim3D.p, c: anim3D.c }), vacio = !m.cajas.length && !m.tubos.length && !m.puertas.length && !m.cajones.length;
+    const d = dis(), m = modelo3D(d, { p: anim3D.p, c: anim3D.c }), vacio = !m.cajas.length && !m.tubos.length && !m.puertas.length && !m.cajones.length && !m.reglas.length;
     $('v3d-msg').innerHTML = vacio ? '<p class="hint">Todavía no hay piezas en el diseño: agregalas en el Diseñador y aparecen aquí.</p>' : '';
     visor3D.poner(m, selId, colorDe, { caja: $('v3d-caja').checked || vacio });
-    $('v3d-info').innerHTML = `<b>${esc(estado.muebles[estado.activo].nombre)}</b> · ${fN(d.ancho)} de ancho × ${fN(d.alto)} de alto × ${fN(d.prof)} de fondo (cm) · ${m.cajas.length} pieza(s) de madera${m.tubos.length ? ' + ' + m.tubos.length + ' tubo(s)' : ''}${m.puertas.length ? ' + ' + m.puertas.length + ' puerta(s)' : ''}${m.cajones.length ? ' + ' + m.cajones.length + ' cajón(es)' : ''}`;
-    $('v3d-leyenda').innerHTML = vacio ? '' : leyendaHTML(d.el.map(e => e.nombre).concat(m.puertas.length ? ['Puerta'] : [], m.cajones.length ? ['Cajón frente'] : []));
+    $('v3d-info').innerHTML = `<b>${esc(estado.muebles[estado.activo].nombre)}</b> · ${fN(d.ancho)} de ancho × ${fN(d.alto)} de alto × ${fN(d.prof)} de fondo (cm) · ${m.cajas.length} pieza(s) de madera${m.tubos.length ? ' + ' + m.tubos.length + ' tubo(s)' : ''}${m.puertas.length ? ' + ' + m.puertas.length + ' puerta(s)' : ''}${m.cajones.length ? ' + ' + m.cajones.length + ' cajón(es)' : ''}${m.reglas.length ? ' + ' + m.reglas.length + ' regla(s)' : ''}`;
+    $('v3d-leyenda').innerHTML = vacio ? '' : leyendaHTML(d.el.map(e => e.nombre).concat(m.puertas.length ? ['Puerta'] : [], m.cajones.length ? ['Cajón frente'] : [], m.reglas.length ? ['Regla'] : []));
   }
   $('v3d-botones').addEventListener('click', ev => {
     const b = ev.target.closest('button[data-v]'); if (!b || !visor3D) return;
@@ -3477,4 +3518,4 @@ if (typeof document !== 'undefined') {
   pedir3D();
 }
 
-if (typeof module !== 'undefined') module.exports = { geomCajon, piezasPuertasCajones, herrajesPuertasCajones, puertasPorDelante, espaciosDiseno, revisarPuertasCajones, profCorredera, ordNums, etq, interpretarIdea, construirIdea, IDEA_EJEMPLOS, modelo3D, mallas3D, rgbHex, m4mul, m4persp, m4look, esL, ajustarL, areaItem, puntosL, partesHab, partesObst, distLibresItem, numerosDeDiseno, LADOS, frenteVisual, frenteLocalDesdeVisual, obstaculosHab, distLibres, espaciosEntre, espaciosLibres, cabeEnLibre, geomHab, rectDentro, distParedes, ubicarPuerta, cerrarParedes, paredesRect, esRectangular, PRESETS_HAB, nuevaHab, rectHab, revisarHabitacion, posicionLibre, snapMove, revisarDiseno, calcularPlano, svgPlano, retazosDe, colorDe, calcularPlan, PLANTILLAS, piezasDesdeDiseno, materialesDesdeDiseno };
+if (typeof module !== 'undefined') module.exports = { reglaPorDefecto, geomCajon, piezasPuertasCajones, herrajesPuertasCajones, puertasPorDelante, espaciosDiseno, revisarPuertasCajones, profCorredera, ordNums, etq, interpretarIdea, construirIdea, IDEA_EJEMPLOS, modelo3D, mallas3D, rgbHex, m4mul, m4persp, m4look, esL, ajustarL, areaItem, puntosL, partesHab, partesObst, distLibresItem, numerosDeDiseno, LADOS, frenteVisual, frenteLocalDesdeVisual, obstaculosHab, distLibres, espaciosEntre, espaciosLibres, cabeEnLibre, geomHab, rectDentro, distParedes, ubicarPuerta, cerrarParedes, paredesRect, esRectangular, PRESETS_HAB, nuevaHab, rectHab, revisarHabitacion, posicionLibre, snapMove, revisarDiseno, calcularPlano, svgPlano, retazosDe, colorDe, calcularPlan, PLANTILLAS, piezasDesdeDiseno, materialesDesdeDiseno };

@@ -154,4 +154,6 @@ Respuestas de Nancy: (1) puertas **delante con bisagras**; (2) cajones con **cor
 
 - **Proyectos independientes** (pedido de Nancy): selector 📁 Proyecto arriba (nuevo, duplicar, renombrar, eliminar). Cada proyecto guarda TODO aparte (muebles, habitaciones, tablas que venden, notas). El primero ("Proyecto 1") usa la clave de siempre `calcMuebles_v1`; los demás `calcMuebles_v1_<id>`; la lista está en `calcMuebles_proyectos_v1`. Cambiar de proyecto guarda y recarga la página. Exportar/Importar trabaja sobre el proyecto activo.
 
+- **Regla (zócalo)** (pedido de Nancy): pieza con solo ancho y alto (sin fondo) para tapar el hueco entre la parte de abajo del piso del mueble y el piso de la casa. `diseno.reglas=[{x,y,w,h,esp}]`, código **R1…**, botón “▭ Agregar regla (zócalo)” en el panel de puertas y cajones: toma sola el hueco bajo el piso y el ancho entre costados; si el piso está pegado abajo avisa que hay que subirlo. Sale en dibujo, 3D (a ras del frente), lista de cortes, plano y revisión (choques / fuera del mueble).
+
 **Otras pendientes menores:** ver `HANDOFF.md` §9 (ideas) y la pregunta antigua: *¿la división del cuarto de su hija necesita una abertura o puerta?* (hoy las puertas solo van en las paredes del contorno).
