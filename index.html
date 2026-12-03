@@ -124,7 +124,7 @@
       <button id="d-add-v">+ Otra vertical</button>
     </div>
     <details id="pc-panel" class="pc-panel sub-det" open>
-      <summary><b>🚪🗄 Puertas, cajones y reglas</b></summary>
+      <summary><b>🚪🗄 Puertas, cajones, reglas y fondo</b></summary>
       <p class="hint"> las puertas van por delante con bisagras (cubren el frente); los cajones llevan correderas metálicas y su fondo es del mismo material. Todas las medidas salen solas y aparecen en la lista de cortes con los códigos <b>P1, P2…</b> y <b>C1, C2…</b></p>
       <div class="row">
         <label>Poner varias iguales: cantidad<select id="pu-n"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
@@ -143,8 +143,13 @@
       <div class="row">
         <button id="rg-poner" class="primary" title="Pieza con solo ancho y alto (sin fondo) que tapa el hueco entre el piso del mueble y el piso de la casa">▭ Agregar regla (zócalo)</button>
         <button id="rg-quitar" class="danger">Quitar reglas</button>
+        <button id="fd-poner" class="primary" title="Panel de atrás del mueble, más delgado que las tablas y con su propia tabla en “Tablas que venden”">▦ Agregar fondo (respaldo)</button>
+        <button id="fd-quitar" class="danger">Quitar fondos</button>
       </div>
       <label class="check"><input type="checkbox" id="pc-ver" checked> Mostrar puertas y cajones en el dibujo</label>
+      <div id="fd-tabla-wrap" class="table-wrap" hidden>
+        <table id="fd-tabla"><thead><tr><th></th><th>Ancho</th><th>Alto</th><th>Espesor</th><th>Izq.</th><th>Arriba</th><th></th></tr></thead><tbody></tbody></table>
+      </div>
       <div id="rg-tabla-wrap" class="table-wrap" hidden>
         <table id="rg-tabla"><thead><tr><th></th><th>Ancho</th><th>Alto</th><th>Espesor</th><th>Izq.</th><th>Arriba</th><th></th></tr></thead><tbody></tbody></table>
       </div>

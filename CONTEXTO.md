@@ -162,4 +162,6 @@ Respuestas de Nancy: (1) puertas **delante con bisagras**; (2) cajones con **cor
 
 - **Colores de puertas arriba/abajo** (pedido de Nancy): las puertas se comparan entre sí (`nombresPuertas`): las que tienen el centro más arriba son “Puerta (arriba)” (café claro `#e8c07d`) y las más abajo “Puerta (abajo)” (café más oscuro `#8b5a2b`); si todas están a la misma altura se llaman “Puerta” (un solo color). Se ve en el dibujo, el 3D, la leyenda, la lista de cortes y el plano.
 
+- **Fondo (respaldo)** (pedido de Nancy): panel de atrás del closet con su propio espesor (más delgado, 0,3 cm por defecto) y su propia tabla en “Tablas que venden”. `diseno.fondos=[{x,y,w,h,esp}]`, código **F1…**, botón “▦ Agregar fondo (respaldo)”: cubre todo el mueble y agrega una tabla de ejemplo 244×122×0,3 si no hay de ese espesor. Cambiar el espesor general NO toca el fondo. Sale en dibujo, 3D (detrás), lista de cortes (tabla aparte por espesor), plano y revisión.
+
 **Otras pendientes menores:** ver `HANDOFF.md` §9 (ideas) y la pregunta antigua: *¿la división del cuarto de su hija necesita una abertura o puerta?* (hoy las puertas solo van en las paredes del contorno).
