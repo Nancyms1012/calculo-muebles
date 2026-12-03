@@ -1142,13 +1142,16 @@ function ordNums(a) {
     return String(x).localeCompare(String(y), 'es', { numeric: true });
   });
 }
-// Puertas de la mitad de arriba y de la mitad de abajo del mueble llevan nombre y color distintos (las de abajo, café más oscuro).
-// Una puerta de piso a techo (que pasa por la mitad) queda con el nombre y color de siempre.
-function nombrePuerta(p, Hh) {
-  const y0 = +p.y, y1 = +p.y + +p.h, mid = Hh / 2;
-  if (y1 <= mid + 0.5) return 'Puerta (arriba)';
-  if (y0 >= mid - 0.5) return 'Puerta (abajo)';
-  return 'Puerta';
+// Las puertas de arriba y las de abajo llevan nombre y color distintos (las de abajo, café más oscuro).
+// Se comparan entre sí: la mitad de las puertas que quedan más arriba y la mitad que quedan más abajo (por su centro).
+// Si todas están a la misma altura, todas se llaman “Puerta”.
+function nombresPuertas(puertas) {
+  const c = (puertas || []).map(p => +p.y + +p.h / 2);
+  if (!c.length) return [];
+  const lo = Math.min(...c), hi = Math.max(...c);
+  if (hi - lo < 1) return c.map(() => 'Puerta');
+  const t = (lo + hi) / 2;
+  return c.map(v => v < t ? 'Puerta (arriba)' : 'Puerta (abajo)');
 }
 function holguraDe(d) { const h = parseFloat(d && d.holgura); return h >= 0 ? h : HOLG_DEF; }
 // Medidas de las 5 piezas de un cajón (largo × ancho, en cm) y de su caja.
@@ -1171,7 +1174,8 @@ function piezasPuertasCajones(d) {
     if (!m.has(k)) m.set(k, { nombre, largo, ancho, espesor, cant: 0, nums: [] });
     const q = m.get(k); q.cant += cant; for (let i = 0; i < cant; i++) q.nums.push(code);
   };
-  (d.puertas || []).forEach((p, i) => put(nombrePuerta(p, +d.alto), r(p.h), r(p.w), r(p.esp > 0 ? p.esp : e), 1, 'P' + (i + 1)));
+  const nps = nombresPuertas(d.puertas);
+  (d.puertas || []).forEach((p, i) => put(nps[i], r(p.h), r(p.w), r(p.esp > 0 ? p.esp : e), 1, 'P' + (i + 1)));
   (d.reglas || []).forEach((g, i) => put('Regla', r(g.w), r(g.h), r(g.esp > 0 ? g.esp : e), 1, 'R' + (i + 1)));
   (d.cajones || []).forEach((c, i) => {
     const g = geomCajon(c, e, holg), code = 'C' + (i + 1);
@@ -1297,10 +1301,11 @@ function modelo3D(d, ab) {
     cajas.push({ id: e.id, nombre: e.nombre, x0, x1: x0 + w, y0: Hh - (+e.y + h), y1: Hh - +e.y, z0: 0, z1: prof });
   });
   // puertas: delante del mueble (z de P a P + espesor); el tirador queda en el borde contrario a la bisagra
+  const nps3 = nombresPuertas(d.puertas);
   (d.puertas || []).forEach((p, i) => {
     const x0 = +p.x, x1 = +p.x + +p.w, y0 = Hh - (+p.y + +p.h), y1 = Hh - +p.y, e = +p.esp > 0 ? +p.esp : esp0, izq = p.bisagra !== 'der';
     const ty = Math.min(y1 - 10, Math.max(y0 + 10, Hh * 0.55)), tx = izq ? x1 - 4 : x0 + 2;
-    puertas.push({ i, nombre: nombrePuerta(p, Hh), x0, x1, y0, y1, z0: P, z1: P + e, izq, px: izq ? x0 : x1,
+    puertas.push({ i, nombre: nps3[i], x0, x1, y0, y1, z0: P, z1: P + e, izq, px: izq ? x0 : x1,
       tirador: { x0: tx, x1: tx + 2, y0: Math.max(y0 + 1, ty - 7), y1: Math.min(y1 - 1, ty + 7), z0: P + e, z1: P + e + 1.5 } });
   });
   // reglas (zócalo): a ras del frente, entre el piso del mueble y el piso de la casa
@@ -2127,7 +2132,7 @@ if (typeof document !== 'undefined') {
       });
       (d.puertas || []).forEach((p, i) => {
         const hx = p.bisagra === 'der' ? +p.x + +p.w : +p.x, tx = p.bisagra === 'der' ? +p.x + 3 : +p.x + +p.w - 3;
-        const nomP = nombrePuerta(p, +d.alto), abajo = /abajo/.test(nomP);
+        const nomP = nombresPuertas(d.puertas)[i], abajo = /abajo/.test(nomP);
         g += `<g pointer-events="none"><rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" fill="${colorDe(nomP)}" fill-opacity="${abajo ? .55 : .28}" stroke="${abajo ? '#5c3a17' : '#a87b1a'}" stroke-width=".4" stroke-dasharray="1.5 1"/>
           <line x1="${hx}" y1="${+p.y + 2}" x2="${hx}" y2="${+p.y + +p.h - 2}" stroke="#a87b1a" stroke-width="${fs * 0.3}"/>
           <line x1="${tx}" y1="${+p.y + +p.h / 2 - 6}" x2="${tx}" y2="${+p.y + +p.h / 2 + 6}" stroke="#6b4c0c" stroke-width="${fs * 0.18}" stroke-linecap="round"/>
@@ -2552,7 +2557,8 @@ if (typeof document !== 'undefined') {
   function tablaPuertasCajones(d) {
     if (!(d.puertas || []).length && !(d.cajones || []).length && !(d.reglas || []).length) return '';
     const e = +d.esp || 2, holg = holguraDe(d);
-    const fp = (d.puertas || []).map((p, i) => `<tr><td><b>P${i + 1}</b></td><td><i class="sw" style="background:${colorDe(nombrePuerta(p, +d.alto))}"></i>${nombrePuerta(p, +d.alto)}</td><td>${fN(p.h)} × ${fN(p.w)} × ${fN(+p.esp > 0 ? +p.esp : e)}</td><td>Por delante, a ${fN(p.x)} cm del lado izquierdo y ${fN(p.y)} cm desde arriba. Bisagras a la ${p.bisagra === 'der' ? 'derecha' : 'izquierda'} (${bisagrasDe(+p.h)} bisagras).</td></tr>`).join('');
+    const nps2 = nombresPuertas(d.puertas);
+    const fp = (d.puertas || []).map((p, i) => `<tr><td><b>P${i + 1}</b></td><td><i class="sw" style="background:${colorDe(nps2[i])}"></i>${nps2[i]}</td><td>${fN(p.h)} × ${fN(p.w)} × ${fN(+p.esp > 0 ? +p.esp : e)}</td><td>Por delante, a ${fN(p.x)} cm del lado izquierdo y ${fN(p.y)} cm desde arriba. Bisagras a la ${p.bisagra === 'der' ? 'derecha' : 'izquierda'} (${bisagrasDe(+p.h)} bisagras).</td></tr>`).join('');
     const fr = (d.reglas || []).map((g, i) => `<tr><td><b>R${i + 1}</b></td><td><i class="sw" style="background:${colorDe('Regla')}"></i>Regla (zócalo)</td><td>${fN(g.w)} × ${fN(g.h)} × ${fN(+g.esp > 0 ? +g.esp : e)}</td><td>Por delante, a ${fN(g.x)} cm del lado izquierdo y ${fN(g.y)} cm desde arriba (tapa de la parte de abajo del piso del mueble hasta el piso de la casa).</td></tr>`).join('');
     const fc = (d.cajones || []).map((c, i) => {
       const g = geomCajon(c, e, holg);

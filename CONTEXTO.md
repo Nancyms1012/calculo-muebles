@@ -160,6 +160,6 @@ Respuestas de Nancy: (1) puertas **delante con bisagras**; (2) cajones con **cor
 
 - **Puertas de distintos tamaños** (pedido de Nancy): “Poner puertas” (1–6) crea puertas iguales y reemplaza las que haya; “➕ Agregar una puerta” suma una más sin tocar las demás (sin límite) y la tabla permite editar ancho, alto, Izq., Arriba y bisagra de cada una; ⧉ duplica una puerta.
 
-- **Colores de puertas arriba/abajo** (pedido de Nancy): según su posición (`nombrePuerta`), las puertas de la mitad de arriba se llaman “Puerta (arriba)” (café claro `#e8c07d`), las de la mitad de abajo “Puerta (abajo)” (café más oscuro `#8b5a2b`) y las que pasan por la mitad “Puerta” (café claro). Se ve en el dibujo, el 3D, la leyenda, la lista de cortes y el plano.
+- **Colores de puertas arriba/abajo** (pedido de Nancy): las puertas se comparan entre sí (`nombresPuertas`): las que tienen el centro más arriba son “Puerta (arriba)” (café claro `#e8c07d`) y las más abajo “Puerta (abajo)” (café más oscuro `#8b5a2b`); si todas están a la misma altura se llaman “Puerta” (un solo color). Se ve en el dibujo, el 3D, la leyenda, la lista de cortes y el plano.
 
 **Otras pendientes menores:** ver `HANDOFF.md` §9 (ideas) y la pregunta antigua: *¿la división del cuarto de su hija necesita una abertura o puerta?* (hoy las puertas solo van en las paredes del contorno).
