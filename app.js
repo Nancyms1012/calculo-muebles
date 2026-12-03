@@ -634,7 +634,12 @@ function revisarDiseno(d) {
     pl.vs.forEach(v => {
       if (pasa.includes(v)) return;
       const ox = Math.min(t.x2, v.x2) - Math.max(t.x, v.x), oy = Math.min(t.y2, v.y2) - Math.max(t.y, v.y);
-      if (ox > E && oy > E) add('error', 'choque', `${nom(t)} se mete ${fN(ox)} cm dentro de ${nom(v)} (el tubo termina dentro de la tabla). El tubo debe ir de una tabla vertical a la otra: acortalo o movelo.`, [t, v]);
+      if (ox > E && oy > E) {
+        let fix = null; // acorta el tubo hasta el borde de la tabla en la que termina
+        if (t.x < v.x - E && t.x2 > v.x + E && t.x2 <= v.x2 + E) fix = { id: t.id, largo: r(v.x - t.x) };
+        else if (t.x2 > v.x2 + E && t.x < v.x2 - E && t.x >= v.x - E) fix = { id: t.id, x: r(v.x2), largo: r(t.x2 - v.x2) };
+        add('error', 'choque', `${nom(t)} se mete ${fN(ox)} cm dentro de ${nom(v)} (el tubo termina dentro de la tabla). El tubo debe ir de una tabla vertical a la otra: acortalo o movelo.`, [t, v], fix);
+      }
     });
   });
 
@@ -2147,8 +2152,9 @@ if (typeof document !== 'undefined') {
     const esp0 = espaciosDiseno(d), cajonIdx = (d.cajones || []).map(c => esp0.findIndex(s => +c.x + +c.w / 2 >= s.x0 && +c.x + +c.w / 2 <= s.x1));
     tablas.forEach(x => {
       const o = +x.esp, V = x.orient === 'V';
-      if (V) { x.x = Math.abs(x.x + o - d.ancho) <= 0.05 ? r(d.ancho - e) : r(x.x + o / 2 - e / 2); }
-      else { x.y = Math.abs(x.y + o - d.alto) <= 0.05 ? r(d.alto - e) : r(x.y + o / 2 - e / 2); }
+      // las tablas pegadas a un borde siguen pegadas; las demás conservan su centro
+      if (V) { x.x = Math.abs(x.x + o - d.ancho) <= 0.05 ? r(d.ancho - e) : x.x <= 0.05 ? 0 : r(x.x + o / 2 - e / 2); }
+      else { x.y = Math.abs(x.y + o - d.alto) <= 0.05 ? r(d.alto - e) : x.y <= 0.05 ? 0 : r(x.y + o / 2 - e / 2); }
       x.esp = e;
     });
     d.el.forEach(clampEl);
@@ -2327,7 +2333,7 @@ if (typeof document !== 'undefined') {
   }
   function corregirTodo(mi) {
     const d = estado.muebles[mi].diseno;
-    for (let it = 0; it < 6; it++) {
+    for (let it = 0; it < 20; it++) {
       const fx = revisarDiseno(d).problemas.filter(p => p.fix).map(p => p.fix);
       if (!fx.length) break;
       const hecho = new Set();
