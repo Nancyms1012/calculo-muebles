@@ -2061,6 +2061,7 @@ if (typeof document !== 'undefined') {
   }
   function pintarAuto() {
     pintarLeyenda();
+    $('pa-nombre').textContent = estado.muebles[estado.activo].nombre + (estado.muebles.length > 1 ? ' (para cambiar de mueble, usá las pestañas del Diseñador o de Contame tu idea)' : '');
     const ps = piezasDesdeDiseno(dis().el, numerosDeDiseno(dis())).concat(piezasPuertasCajones(dis())), mats = materialesDesdeDiseno(dis().el), her = herrajesPuertasCajones(dis());
     const total = ps.reduce((t, p) => t + p.cant, 0);
     $('piezas-auto').innerHTML = ps.length
