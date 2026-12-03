@@ -1736,7 +1736,26 @@ if (typeof document !== 'undefined') {
     } catch (e) {}
     return migrar(porDefecto());
   }
-  function guardar() { localStorage.setItem(CLAVE, serializar()); }
+  // Historial para deshacer/rehacer (por mueble, solo mientras la página está abierta): guarda el diseño y las piezas adicionales.
+  const historiales = new Map();
+  let restaurando = false, ultimaEntrada = 0;
+  document.addEventListener('input', () => { ultimaEntrada = Date.now(); }, true);
+  function registrarHistorial() {
+    if (restaurando) return;
+    const m = estado.muebles[estado.activo]; if (!m) return;
+    const h = historiales.get(m.uid) || { atras: [], adelante: [], ultimo: null, t: 0 };
+    historiales.set(m.uid, h);
+    const s = JSON.stringify({ d: estado.diseno, p: estado.piezas });
+    if (h.ultimo === null) { h.ultimo = s; return; }
+    if (s === h.ultimo) return;
+    const ahora = Date.now(), esTecla = ahora - ultimaEntrada < 100, tecleo = esTecla && h.tipo === 't' && ahora - h.t < 1500; // varias teclas seguidas = un solo paso
+    ultimaEntrada = 0; h.tipo = esTecla ? 't' : 'o';
+    if (!tecleo || !h.atras.length) h.atras.push(h.ultimo);
+    if (h.atras.length > 60) h.atras.shift();
+    h.ultimo = s; h.t = ahora; h.adelante = [];
+    if (typeof actualizarUndo === 'function') actualizarUndo();
+  }
+  function guardar() { registrarHistorial(); localStorage.setItem(CLAVE, serializar()); }
   const $ = id => document.getElementById(id);
   const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const fmt = n => '₡' + Math.round(n).toLocaleString('es-CR');
@@ -2277,6 +2296,32 @@ if (typeof document !== 'undefined') {
     d.el.splice(i, 1); selId = null; guardar(); pintarTablaDiseno(); pintarCanvas();
   }
   $('d-borrar-sel').addEventListener('click', borrarSelDiseno);
+  function histActual() { const m = estado.muebles[estado.activo]; return m ? historiales.get(m.uid) : null; }
+  function actualizarUndo() {
+    const h = histActual();
+    $('d-undo').disabled = !h || !h.atras.length; $('d-redo').disabled = !h || !h.adelante.length;
+  }
+  function moverHistorial(sentido) {
+    const h = histActual(); if (!h) return;
+    const pila = sentido < 0 ? h.atras : h.adelante, otra = sentido < 0 ? h.adelante : h.atras;
+    if (!pila.length) return;
+    otra.push(h.ultimo);
+    const s = pila.pop(), o = JSON.parse(s);
+    restaurando = true;
+    estado.diseno = o.d; estado.piezas = o.p;
+    const m = estado.muebles[estado.activo]; m.diseno = o.d; m.piezas = o.p;
+    h.ultimo = s; selId = null;
+    guardar(); restaurando = false;
+    pintarTablaDiseno(); pintarCanvas(); pintarPiezas(); pintarMuebles(); refrescarVistas(); actualizarUndo();
+  }
+  $('d-undo').addEventListener('click', () => moverHistorial(-1));
+  $('d-redo').addEventListener('click', () => moverHistorial(1));
+  document.addEventListener('keydown', ev => {
+    if (vistaActual !== 'cortes' || !(ev.ctrlKey || ev.metaKey) || /INPUT|SELECT|TEXTAREA/.test(ev.target.tagName)) return;
+    const k = ev.key.toLowerCase();
+    if (k === 'z' && !ev.shiftKey) { ev.preventDefault(); moverHistorial(-1); }
+    else if (k === 'y' || (k === 'z' && ev.shiftKey)) { ev.preventDefault(); moverHistorial(1); }
+  });
   document.addEventListener('keydown', ev => {
     if (vistaActual === 'cortes' && (ev.key === 'Delete' || ev.key === 'Backspace') && selId && !/INPUT|SELECT|TEXTAREA/.test(ev.target.tagName)) borrarSelDiseno();
   });
@@ -3500,7 +3545,7 @@ if (typeof document !== 'undefined') {
     { const am = estado.muebles[estado.activo]; $('ia-texto').value = origenDe(am) === 'idea' ? (am.ideaTexto || '') : (estado.ideaTexto || ''); }
     actualizaBotonIdea(); refrescarSub();
     $('d-ancho').value = dis().ancho; $('d-alto').value = dis().alto; $('d-prof').value = dis().prof; $('d-esp').value = dis().esp;
-    pintarTablaDiseno(); pintarCanvas();
+    pintarTablaDiseno(); pintarCanvas(); actualizarUndo();
     $('kerf').value = estado.kerf;
     $('rotar').checked = true; // siempre: el cálculo gira las piezas (melamina)
     $('unir').checked = estado.unir !== false;

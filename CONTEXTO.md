@@ -156,4 +156,6 @@ Respuestas de Nancy: (1) puertas **delante con bisagras**; (2) cajones con **cor
 
 - **Regla (zócalo)** (pedido de Nancy): pieza con solo ancho y alto (sin fondo) para tapar el hueco entre la parte de abajo del piso del mueble y el piso de la casa. `diseno.reglas=[{x,y,w,h,esp}]`, código **R1…**, botón “▭ Agregar regla (zócalo)” en el panel de puertas y cajones: toma sola el hueco bajo el piso y el ancho entre costados; si el piso está pegado abajo avisa que hay que subirlo. Sale en dibujo, 3D (a ras del frente), lista de cortes, plano y revisión (choques / fuera del mueble).
 
+- **Deshacer / Rehacer** (pedido de Nancy): botones ↩ ↪ en el Diseñador y Ctrl+Z / Ctrl+Y. Historial por mueble en memoria (`historiales`, se pierde al cerrar o recargar la página), guarda el diseño completo y las piezas adicionales; hasta 60 pasos; varias teclas seguidas en un campo cuentan como un paso. No cubre eliminar un mueble entero ni cambios en Habitación.
+
 **Otras pendientes menores:** ver `HANDOFF.md` §9 (ideas) y la pregunta antigua: *¿la división del cuarto de su hija necesita una abertura o puerta?* (hoy las puertas solo van en las paredes del contorno).
