@@ -2064,8 +2064,23 @@ if (typeof document !== 'undefined') {
       }</tbody></table></div>` + (mats.length ? `<p class="hint">Aparte (no es madera): ${mats.map(m => `${m.cant} × ${esc(m.nombre)} de ${num(m.largo)} cm`).join(', ')}</p>` : '') + (her.length ? `<p class="hint">Herrajes que hay que comprar: ${her.map(h => `${h.cant} × ${esc(h.nombre)}`).join(', ')}</p>` : '')
       : '<p class="hint">Todavía no hay piezas: agregá techo, piso, costados, repisas, etc. en el Diseñador (arriba) y aparecerán aquí solas.</p>';
   }
+  function pintarTotalTablas() {
+    const d = dis(), ps = piezasDesdeDiseno(d.el).concat(piezasPuertasCajones(d), estado.piezas || []);
+    const total = ps.reduce((t, p) => t + (+p.cant || 0), 0);
+    const por = new Map();
+    ps.forEach(p => { const k = String(p.nombre).replace(/\s*\(tira.*$/, ''); por.set(k, (por.get(k) || 0) + (+p.cant || 0)); });
+    const nombre = estado.muebles[estado.activo].nombre;
+    let h = `<div class="kpis"><div class="kpi"><b>${total}</b><span>tablas (piezas) de “${esc(nombre)}”</span></div>`;
+    const inc = incluidos();
+    if (estado.muebles.length > 1) h += `<div class="kpi"><b>${todasLasPiezas().reduce((t, p) => t + (+p.cant || 0), 0)}</b><span>en total, ${inc.length} mueble(s) marcados para el cálculo</span></div>`;
+    h += '</div>';
+    h += total ? `<p class="hint">${[...por].map(([n, c]) => `${c} × ${esc(n)}`).join(' · ')}</p>` : '<p class="hint">Todavía no hay tablas en el diseño.</p>';
+    h += '<p class="hint">Son las piezas que hay que cortar (incluye puertas y cajones). Cuántas tablas grandes hay que comprar lo calcula el botón “Calcular” en “Piezas y resultado”.</p>';
+    $('tot-out').innerHTML = h;
+  }
   function pintarResumenDiseno() {
     pintarAuto();
+    pintarTotalTablas();
     $('m-total').textContent = textoTotal();
     const d = dis(), ps = piezasDesdeDiseno(d.el);
     $('d-resumen').innerHTML = d.el.length
