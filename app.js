@@ -1899,6 +1899,13 @@ if (typeof document !== 'undefined') {
     rd.readAsText(f);
   });
 
+  const dibujosAbiertos = ab => { document.querySelectorAll('#esquemas details.tabla-sch').forEach(dt => { dt.open = ab; }); $('esq-det').open = true; };
+  $('esq-contraer').addEventListener('click', () => dibujosAbiertos(false));
+  $('esq-expandir').addEventListener('click', () => dibujosAbiertos(true));
+  // al imprimir, todo desplegable se abre (si no, los dibujos contraídos salen vacíos) y después vuelve a como estaba
+  let abiertosAntes = null;
+  window.addEventListener('beforeprint', () => { abiertosAntes = [...document.querySelectorAll('details')].map(dt => [dt, dt.open]); abiertosAntes.forEach(([dt]) => { dt.open = true; }); });
+  window.addEventListener('afterprint', () => { if (abiertosAntes) abiertosAntes.forEach(([dt, o]) => { dt.open = o; }); abiertosAntes = null; });
   $('btn-calcular').addEventListener('click', () => {
     if (!incluidos().length) { alert('Marcá con ✔ al menos una pestaña (mueble) para incluir en el cálculo.'); return; }
     const plan = calcularPlan(todasLasPiezas(), estado.stock, estado.kerf, true, estado.unir);
@@ -1977,8 +1984,8 @@ if (typeof document !== 'undefined') {
         return `<g><rect x="${z.x * sc}" y="${z.y * sc}" width="${z.w * sc}" height="${z.h * sc}" fill="none" stroke="#c33" stroke-width="1.5" stroke-dasharray="6 4"/>
         ${txtz ? `<text x="${(z.x + z.w / 2) * sc}" y="${(z.y + z.h / 2) * sc}" font-size="${fs * 0.9}" font-weight="bold" fill="#000" stroke="none" text-anchor="middle" dominant-baseline="middle">${txtz}</text>` : ''}</g>`;
       }).join('');
-      return `<div class="tabla-sch"><small>Tabla #${ti + 1} · ${esc(g.stock.nombre)} (${W}×${H}×${g.stock.espesor} cm)${t.piezas.some(p => p.rot) ? ' · incluye piezas giradas' : ''}</small>
-      <svg viewBox="0 0 800 ${H * sc}">${rects}${retazos}</svg></div>`;
+      return `<details class="tabla-sch" open><summary><small>Tabla #${ti + 1} · ${esc(g.stock.nombre)} (${W}×${H}×${g.stock.espesor} cm)${t.piezas.some(p => p.rot) ? ' · incluye piezas giradas' : ''}</small></summary>
+      <svg viewBox="0 0 800 ${H * sc}">${rects}${retazos}</svg></details>`;
     }).join('')).join('');
     $('resultado').scrollIntoView({ behavior: 'smooth' });
   }

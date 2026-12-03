@@ -167,3 +167,5 @@ body.print-hab #hab-sec-med{break-before:page}
 .proy-bar label{display:flex;gap:6px;align-items:center;font-weight:bold;color:#573619;margin:0}
 .proy-bar select{max-width:55vw}
 .proy-bar button{margin:0;font-size:.85rem;padding:6px 10px}
+
+details.tabla-sch>summary{cursor:pointer;margin-bottom:4px}

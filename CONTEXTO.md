@@ -164,4 +164,6 @@ Respuestas de Nancy: (1) puertas **delante con bisagras**; (2) cajones con **cor
 
 - **Fondo (respaldo)** (pedido de Nancy): panel de atrás del closet con su propio espesor (más delgado, 0,3 cm por defecto) y su propia tabla en “Tablas que venden”. `diseno.fondos=[{x,y,w,h,esp}]`, código **F1…**, botón “▦ Agregar fondo (respaldo)”: cubre todo el mueble y agrega una tabla de ejemplo 244×122×0,3 si no hay de ese espesor. Cambiar el espesor general NO toca el fondo. Sale en dibujo, 3D (detrás), lista de cortes (tabla aparte por espesor), plano y revisión.
 
+- **Contraer los dibujos del Resultado** (pedido de Nancy): los esquemas de corte van en un bloque desplegable con botones “Contraer todos los dibujos / Expandir todos”, y cada tabla se puede contraer sola tocando su título. Al imprimir todo se abre solo (`beforeprint`) y después vuelve a como estaba.
+
 **Otras pendientes menores:** ver `HANDOFF.md` §9 (ideas) y la pregunta antigua: *¿la división del cuarto de su hija necesita una abertura o puerta?* (hoy las puertas solo van en las paredes del contorno).
