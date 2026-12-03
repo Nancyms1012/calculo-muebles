@@ -1609,7 +1609,19 @@ function construirIdea(sp) {
 
 /* ====== INTERFAZ ====== */
 if (typeof document !== 'undefined') {
-  const CLAVE = 'calcMuebles_v1';
+  // Proyectos independientes: cada uno guarda su propio estado (muebles, habitaciones, tablas que venden). El primero usa la clave de siempre.
+  const CLAVE_PROY = 'calcMuebles_proyectos_v1';
+  function leerProyectos() {
+    try {
+      const p = JSON.parse(localStorage.getItem(CLAVE_PROY));
+      if (p && Array.isArray(p.lista) && p.lista.length && p.lista.some(x => x.id === p.activo)) return p;
+    } catch (e) {}
+    return { activo: 'p1', lista: [{ id: 'p1', nombre: 'Proyecto 1' }] };
+  }
+  const proyectos = leerProyectos();
+  const claveDe = id => id === 'p1' ? 'calcMuebles_v1' : 'calcMuebles_v1_' + id;
+  const CLAVE = claveDe(proyectos.activo);
+  function guardarProyectos() { localStorage.setItem(CLAVE_PROY, JSON.stringify(proyectos)); }
   let estado = cargar();
   let vistaActual = 'cortes';
   let subActual = 'necesito', ideaNueva = false;
@@ -1976,6 +1988,45 @@ if (typeof document !== 'undefined') {
     if (!confirm(`¿Eliminar "${estado.muebles[estado.activo].nombre}" con todo su diseño?`)) return;
     quitarMueble(estado.activo);
   });
+
+  /* ---- Proyectos ---- */
+  function pintarProyectos() {
+    $('proy-sel').innerHTML = proyectos.lista.map(p => `<option value="${esc(p.id)}"${p.id === proyectos.activo ? ' selected' : ''}>${esc(p.nombre)}</option>`).join('');
+    $('proy-del').disabled = proyectos.lista.length < 2;
+  }
+  function irAProyecto(id) { guardar(); proyectos.activo = id; guardarProyectos(); location.reload(); }
+  const proyActual = () => proyectos.lista.find(p => p.id === proyectos.activo);
+  $('proy-sel').addEventListener('change', ev => irAProyecto(ev.target.value));
+  $('proy-nuevo').addEventListener('click', () => {
+    const n = (prompt('Nombre del proyecto nuevo (empieza vacío, con sus propias tablas que venden):', 'Proyecto ' + (proyectos.lista.length + 1)) || '').trim();
+    if (!n) return;
+    const id = 'p' + Date.now();
+    proyectos.lista.push({ id, nombre: n });
+    irAProyecto(id);
+  });
+  $('proy-dup').addEventListener('click', () => {
+    const n = (prompt('Nombre de la copia:', proyActual().nombre + ' (copia)') || '').trim();
+    if (!n) return;
+    guardar();
+    const id = 'p' + Date.now();
+    localStorage.setItem(claveDe(id), localStorage.getItem(CLAVE) || serializar());
+    proyectos.lista.push({ id, nombre: n });
+    irAProyecto(id);
+  });
+  $('proy-ren').addEventListener('click', () => {
+    const n = (prompt('Nuevo nombre del proyecto:', proyActual().nombre) || '').trim();
+    if (!n) return;
+    proyActual().nombre = n; guardarProyectos(); pintarProyectos();
+  });
+  $('proy-del').addEventListener('click', () => {
+    if (proyectos.lista.length < 2) return;
+    const p = proyActual();
+    if (!confirm(`¿Eliminar el proyecto “${p.nombre}” con todos sus muebles, habitaciones y tablas? No se puede deshacer. (Si no estás segura, primero usá “Exportar proyecto”.)`)) return;
+    localStorage.removeItem(CLAVE);
+    proyectos.lista = proyectos.lista.filter(x => x.id !== p.id);
+    proyectos.activo = proyectos.lista[0].id; guardarProyectos(); location.reload();
+  });
+  pintarProyectos();
 
   /* ---- Notas ---- */
   $('notas').addEventListener('input', e => { estado.notas = e.target.value; guardar(); });

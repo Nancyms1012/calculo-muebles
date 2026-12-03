@@ -162,3 +162,8 @@ body.print-hab #hab-sec-med{break-before:page}
 .inc-panel{margin-top:8px}
 #inc-lista label{display:flex;gap:8px;align-items:center;padding:4px 0;cursor:pointer}
 #inc-lista label.off{opacity:.55}
+
+.proy-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;background:#f3e6d3;padding:8px;border-bottom:1px solid #c9b9a6}
+.proy-bar label{display:flex;gap:6px;align-items:center;font-weight:bold;color:#573619;margin:0}
+.proy-bar select{max-width:55vw}
+.proy-bar button{margin:0;font-size:.85rem;padding:6px 10px}

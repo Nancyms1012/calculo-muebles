@@ -156,6 +156,9 @@ Orden de reglas (cada una puede traer `fix` automático):
 - Solo se dibuja si la sección no está contraída, la pestaña de cortes está visible y el canvas tiene ancho (`clientWidth > 0`).
 - **Insertar las secciones “🧊 Vista 3D” y “💡 Contame tu idea” movió los índices** de las secciones contraídas guardadas en `calcMuebles_ui` (efecto menor).
 
+### 4.6 Proyectos
+`leerProyectos()`, `CLAVE` por proyecto (`claveDe`), `irAProyecto` (guarda y `location.reload()`). Un estado nuevo para un proyecto nuevo sale de `porDefecto()` (stock incluido).
+
 ### 4.5 Puertas y cajones
 - Datos: `diseno.puertas=[{x,y,w,h,esp,bisagra}]`, `diseno.cajones=[{x,y,w,h,prof}]`, `diseno.holgura` (1,3). Se inicializan en `nuevoDiseno()`, `migrar()` y `dis()`. Sin ids: los códigos son por posición (P1…, C1…).
 - Lógica pura (exportada): `geomCajon`, `piezasPuertasCajones`, `herrajesPuertasCajones`, `puertasPorDelante`, `espaciosDiseno`, `profCorredera`, `revisarPuertasCajones`, `ordNums`/`etq` (códigos mezclados número/texto). `modelo3D(d,{p,c})` devuelve `puertas` y `cajones`; `mallas3D` los gira/desliza según `m.pT`/`m.cT` (0–1).
