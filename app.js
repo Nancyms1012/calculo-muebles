@@ -2122,6 +2122,34 @@ if (typeof document !== 'undefined') {
     nuevoEl(b.dataset.tipo || (b.id === 'd-add-h' ? 'h' : 'v'));
   });
   $('d-esp').addEventListener('input', ev => { dis().esp = Math.max(0.5, parseFloat(ev.target.value) || 0.5); guardar(); });
+  // Cambia el espesor de TODAS las tablas y recalcula medidas: pega techo/piso/costados a los bordes, mantiene el centro de
+  // divisiones y repisas, y deja que cada tabla vuelva a calzar entre sus vecinas (a lo ancho se resta el espesor de cada costado/división).
+  function aplicarEspesorTodas(preguntar) {
+    const d = dis(), e = r(d.esp), tablas = d.el.filter(x => !x.tubo);
+    if (!tablas.length) { alert('Todavía no hay tablas en el diseño.'); return; }
+    if (!tablas.some(x => Math.abs(x.esp - e) > 0.001)) { if (preguntar) return; alert(`Todas las tablas ya tienen ${fN(e)} cm de espesor.`); return; }
+    if (!confirm(`¿Poner ${fN(e)} cm de espesor en las ${tablas.length} tablas y recalcular sus medidas (largos y posiciones) para que sigan calzando?`)) return;
+    const esp0 = espaciosDiseno(d), cajonIdx = (d.cajones || []).map(c => esp0.findIndex(s => +c.x + +c.w / 2 >= s.x0 && +c.x + +c.w / 2 <= s.x1));
+    tablas.forEach(x => {
+      const o = +x.esp, V = x.orient === 'V';
+      if (V) { x.x = Math.abs(x.x + o - d.ancho) <= 0.05 ? r(d.ancho - e) : r(x.x + o / 2 - e / 2); }
+      else { x.y = Math.abs(x.y + o - d.alto) <= 0.05 ? r(d.alto - e) : r(x.y + o / 2 - e / 2); }
+      x.esp = e;
+    });
+    d.el.forEach(clampEl);
+    corregirTodo(estado.activo);
+    (d.puertas || []).forEach(p => { p.esp = e; });
+    const esp1 = espaciosDiseno(d);   // los cajones siguen pegados a su espacio y apoyados en el piso
+    if (esp1.length === esp0.length) (d.cajones || []).forEach((c, k) => {
+      const i = cajonIdx[k]; if (i < 0) return;
+      c.y = r(+c.y + esp1[i].yBot - esp0[i].yBot); c.x = esp1[i].x0; c.w = r(esp1[i].x1 - esp1[i].x0);
+    });
+    guardar(); pintarTablaDiseno(); pintarCanvas();
+    const rv = revisarDiseno(d), malos = rv.problemas.filter(p => p.nivel === 'error').length;
+    alert(malos ? `Listo: espesor ${fN(e)} cm aplicado y medidas recalculadas. Quedan ${malos} problema(s) que hay que revisar a mano en “Revisar medidas”.` : `Listo: espesor ${fN(e)} cm aplicado a ${tablas.length} tablas y las medidas se recalcularon. Revisá el dibujo y la lista de piezas.`);
+  }
+  $('d-esp').addEventListener('change', () => aplicarEspesorTodas(true));
+  $('d-aplicar-esp').addEventListener('click', () => aplicarEspesorTodas(false));
   $('d-ancho').addEventListener('input', e => { dis().ancho = Math.max(10, parseFloat(e.target.value) || 10); guardar(); pintarCanvas(); });
   $('d-alto').addEventListener('input', e => { dis().alto = Math.max(10, parseFloat(e.target.value) || 10); guardar(); pintarCanvas(); });
   $('d-prof').addEventListener('change', e => {
